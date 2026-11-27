@@ -77,6 +77,8 @@ const ListPengajuan = ({
   };
   // realisasi sudah diverifikasi: tombol Realisasi tidak ditampilkan lagi
   const bisaRealisasi = (row) => value === '1' && !row.void && row.realisasi_status !== 'verified';
+  // realisasi yang sudah disubmit: tombol berubah menjadi Edit Realisasi
+  const labelRealisasi = (row) => (row.realisasi_status ? 'Edit Realisasi' : 'Realisasi');
   // tidak bisa di-void lagi setelah verifikasi realisasi selesai atau bila sudah void
   const bisaVoid = (row) => value === '1' && !row.void && row.realisasi_status !== 'verified';
 
@@ -165,8 +167,8 @@ const ListPengajuan = ({
     a.push({ label: 'Docs', ikon: 'description', warna: 'warning', jalan: () => toggleDoc(row) });
     if (bisaRealisasi(row)) {
       a.push({
-        label: 'Realisasi',
-        ikon: 'assignment_turned_in',
+        label: labelRealisasi(row),
+        ikon: row.realisasi_status ? 'edit_note' : 'assignment_turned_in',
         warna: 'warning',
         jalan: () => (row.current_status === 'signed' ? toggleRe(row) : alert('error', 'Realisasi hanya bisa dilakukan pada status approved')),
       });
@@ -309,7 +311,7 @@ const ListPengajuan = ({
               color="warning"
               tag="input"
               type="reset"
-              value="Realisasi"
+              value={labelRealisasi(row)}
               onClick={() => {
                 if (row.current_status === 'signed') {
                   toggleRe(row);

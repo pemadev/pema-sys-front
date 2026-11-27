@@ -104,7 +104,7 @@ const ListApproved = ({
               color="warning"
               tag="input"
               type="reset"
-              value="Realisasi"
+              value={row.realisasi_status ? 'Edit Realisasi' : 'Realisasi'}
               onClick={() => {
                 if (row.current_status === 'signed') {
                   toggleRe(row);

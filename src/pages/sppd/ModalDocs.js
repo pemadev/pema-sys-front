@@ -571,105 +571,130 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
     }, 2000);
   };
 
-  const printRealisasi = () => {
+  const printRealisasi = async () => {
     kindRef.current = 'realisasi';
     setLoading(true);
     setTypeSign('verif_realisasi');
     if (detailSppd.realisasi) {
       console.log(detailSppd);
 
-      let tets = ``;
-      for (let i = 0; i < detailSppd?.realisasi_biaya?.length; i++) {
-        tets += `<li style="margin-bottom:10px;"><span><strong> Tujuan SPPD : ${detailSppd?.realisasi_biaya[i]?.detail_tujuan
-          }</strong><br> ${dayjs(detailSppd?.realisasi_biaya[i]?.rill_wb)
-            .locale('id')
-            .format('dddd, DD MMMM YYYY HH:mm')} (${detailSppd?.realisasi_biaya[i].rate_wb * 100
-          }%*) -  ${dayjs(detailSppd?.realisasi_biaya[i]?.rill_wt)
-            .locale('id')
-            .format('dddd, DD MMMM YYYY HH:mm')} (${detailSppd?.realisasi_biaya[i].rate_wt * 100
-          }%*) </span>
-      <table cellspacing="0" width="100%" style="margin-top:-10">
-        <tbody>
-        <tr>
-            <td style="width:40%;margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"><strong>Daftar Rincian</strong> </td>
-            <td style="width:29%;margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"><strong>Sumber Biaya</strong> </td>
-            <td style="width:29%;margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" ><strong>Total Biaya</strong></td>
-          </tr>
-
-            <tr>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">Tiket </td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${detailSppd?.realisasi_biaya[i]?.p_tiket
-          }% PEMA </td>
-            <td style="margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" >${rupiah(
-            detailSppd?.realisasi_biaya[i]?.rill_tiket,
-          )}</td>
-          </tr>
-
-          <tr>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">Uang Makan</td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${detailSppd?.realisasi_biaya[i]?.p_um
-          }% PEMA </td>
-            <td style="margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" >${rupiah(
-            detailSppd?.realisasi_biaya[i].fix_um,
-          )}</td>
-          </tr>
-
-          <tr>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">Transportasi Lokal</td </td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${detailSppd?.realisasi_biaya[i]?.p_tl
-          }% PEMA </td>
-            <td style="margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" >${rupiah(
-            detailSppd?.realisasi_biaya[i]?.fix_tr,
-          )}</td>
-          </tr>
-
-          <tr>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">Uang Saku </td </td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${detailSppd?.realisasi_biaya[i]?.p_us
-          }% PEMA </td>
-            <td style="margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" >${rupiah(
-            detailSppd?.realisasi_biaya[i]?.fix_us,
-          )}</td>
-          </tr>
-
-            <tr>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">Hotel</td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${detailSppd?.realisasi_biaya[i]?.p_hotel
-          }% PEMA </td>
-            <td style="margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" >${rupiah(
-            detailSppd?.realisasi_biaya[i]?.rill_hotel,
-          )}</td>
-          </tr>
-
-          <tr>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">Uang BBM</td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">100% PEMA </td>
-            <td style="margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" >${rupiah(
-            detailSppd?.realisasi_biaya[i]?.rill_bbm,
-          )}</td>
-          </tr>
-
-           <tr>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">Tranportasi Umum</td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">100% PEMA </td>
-            <td style="margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" >${rupiah(
-            detailSppd?.realisasi_biaya[i]?.rill_t_umum,
-          )}</td>
-          </tr>
-
-          <tr>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"><strong>Total Biaya</strong></td </td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"</td>
-            <td style="margin-bottom:5px; margin-top:4px;border-left:none;border-right:none" ><strong>${rupiah(
-            detailSppd?.realisasi_biaya[i]?.jumlah_rill,
-          )}</strong></td>
-          </tr>
-
-
-        </tbody>
-      </table>
-    </li>`;
+      // data realisasi lengkap dengan isi gambar bukti (hanya diambil saat mencetak lembar realisasi)
+      let rbList = detailSppd.realisasi_biaya || [];
+      try {
+        const res = await api.get(`dapi/sppd/pengajuan/${detailSppd.id}?bukti=1`);
+        rbList = res.data.data?.realisasi_biaya || rbList;
+      } catch (e) {
+        // tanpa gambar bukti: kolom bukti tetap tampil, lampiran gambar dilewati
       }
+      const urlBerkas = (path) => `${(process.env.REACT_APP_BASEURL || '').replace(/\/+$/, '')}/sppd/${path}`;
+      // bukti per biaya: nomor lampiran di tabel, isinya (gambar / tautan PDF) di bagian LAMPIRAN BUKTI
+      const lampiran = [];
+      const bukti = (r, kode, label) => {
+        const nomor = [];
+        const tambah = (lbl, path, b64) => {
+          lampiran.push({ no: lampiran.length + 1, label: lbl, tujuan: r.detail_tujuan, path, b64 });
+          nomor.push(lampiran.length);
+        };
+        // tiket yang sudah diupload divisi umum ikut dilampirkan; yang diunggah admin berupa baris rincian dan boarding pass
+        const tiketUmum = kode === 'tiket' ? (detailSppd?.proses_tiket || []).filter((x) => String(x.id_tujuan) === String(r?.id_tujuan) && x.file) : [];
+        tiketUmum.forEach((x) => tambah(`Tiket ${x.arah || ''} (sudah diupload divisi umum)`.replace('  ', ' '), x.file, null));
+        (r?.rincian?.[kode] || []).forEach((x) => {
+          if (x.bukti) tambah(`${kode === 'tiket' ? 'Tiket / Invoice - ' : ''}${x.keterangan || label} - ${rupiah(x.jumlah)}`, x.bukti, x.bukti_b64);
+        });
+        // tiket: tiket dan boarding pass dipasangkan dengan invoice-nya menurut urutan baris
+        if (kode === 'tiket') {
+          [['etiket', 'Tiket / Invoice (dokumen lanjutan)'], ['boarding', 'Boarding Pass']].forEach(([jenisBerkas, nama]) => {
+            (r?.rincian?.[jenisBerkas] || []).forEach((x) => {
+              if (x.bukti) tambah(`${nama}${x.keterangan ? ` - ${x.keterangan}` : ''}`, x.bukti, x.bukti_b64);
+            });
+          });
+        }
+        if (!nomor.length) return '-';
+
+        return `Lampiran ${nomor.join(', ')}`;
+      };
+      // rincian per komponen (tiket pergi, pulang, transit, dst.) di bawah nama komponen; kosong bila hanya satu baris tanpa keterangan
+      const rincianTeks = (r, kode) => {
+        const daftar = (r?.rincian?.[kode] || []).filter((x) => Number(x.jumlah) > 0);
+        if (daftar.length < 2 && !daftar.some((x) => x.keterangan)) return '';
+
+        return daftar.map((x) => `<br><span style="font-size:9">- ${x.keterangan || 'Rincian'}: ${rupiah(x.jumlah)}</span>`).join('');
+      };
+
+      const pad = 'margin-top:4px;margin-bottom:5px';
+      // uang makan / uang saku per tanggal: hari berangkat (porsi jam berangkat), hari tengah (100%), hari tiba (porsi jam tiba)
+      const harianTabel = (r) => {
+        const wb = dayjs(r?.rill_wb);
+        const wt = dayjs(r?.rill_wt);
+        const fb = Number(r?.rate_wb);
+        const ft = Number(r?.rate_wt);
+        if (!wb.isValid() || !wt.isValid() || Number.isNaN(fb) || Number.isNaN(ft)) return '';
+        const selisihHari = wt.startOf('day').diff(wb.startOf('day'), 'day');
+        const hari = selisihHari - 1 + fb + ft;
+        if (!(hari > 0)) return '';
+        const tgl = (d) => d.locale('id').format('DD MMM YYYY');
+        const baris = [];
+        if (selisihHari === 0) baris.push([tgl(wb), 'Berangkat & tiba', fb + ft - 1]);
+        else {
+          baris.push([tgl(wb), 'Berangkat', fb]);
+          if (selisihHari > 1) {
+            const n = selisihHari - 1;
+            baris.push([n === 1 ? tgl(wb.add(1, 'day')) : `${tgl(wb.add(1, 'day'))} s.d. ${tgl(wt.subtract(1, 'day'))}`, `${n} hari penuh`, n]);
+          }
+          baris.push([tgl(wt), 'Tiba', ft]);
+        }
+        const sel = (isi, rata, tebal) => `<td style="${pad};text-align:${rata}${tebal ? ';background-color:#eef2f7' : ''}">${tebal ? `<strong>${isi}</strong>` : isi}</td>`;
+        const isi = baris
+          .map(([t, ket, f]) => `<tr>${sel(t, 'left')}${sel(ket, 'left')}${sel(`${Math.round(f * 100)}%`, 'center')}${sel(rupiah((Number(r?.fix_um) * f) / hari), 'right')}${sel(rupiah((Number(r?.fix_us) * f) / hari), 'right')}</tr>`)
+          .join('');
+
+        return `<p style="font-size:9"><strong>Rincian uang makan &amp; uang saku per tanggal</strong></p>
+          <table cellspacing="0" width="100%"><thead><tr>
+            <th style="${pad};width:34%;text-align:left">Tanggal</th><th style="${pad};width:20%;text-align:left">Keterangan</th><th style="${pad};width:10%;text-align:center">Porsi hari</th><th style="${pad};width:18%;text-align:right">Uang Makan</th><th style="${pad};width:18%;text-align:right">Uang Saku</th>
+          </tr></thead><tbody>${isi}<tr>${sel('Total', 'left', true)}${sel('', 'left', true)}${sel(`${Number(hari.toFixed(2))} hari`, 'center', true)}${sel(rupiah(r?.fix_um), 'right', true)}${sel(rupiah(r?.fix_us), 'right', true)}</tr></tbody></table>`;
+      };
+
+      // ---- lembar realisasi: identitas, satu tabel biaya per tujuan, ringkasan biaya, lampiran bukti (halaman baru)
+      const waktu = (w) => dayjs(w).locale('id').format('dddd, DD MMMM YYYY HH:mm');
+      const tahan = '{&quot;unbreakable&quot;:true}';
+      const garisBaris = (nama, sumber, jumlah, buktiTeks, tebal) => `<tr>
+              <td style="${pad}${tebal ? ';background-color:#eef2f7' : ''}">${tebal ? `<strong>${nama}</strong>` : nama}</td>
+              <td style="${pad};text-align:center${tebal ? ';background-color:#eef2f7' : ''}">${sumber}</td>
+              <td style="${pad};text-align:right${tebal ? ';background-color:#eef2f7' : ''}">${tebal ? `<strong>${jumlah}</strong>` : jumlah}</td>
+              <td style="${pad};text-align:center${tebal ? ';background-color:#eef2f7' : ''}">${buktiTeks}</td>
+            </tr>`;
+
+      let tets = ``;
+      for (let i = 0; i < rbList?.length; i++) {
+        const r = rbList[i];
+        tets += `<div data-pdfmake="${tahan}">
+          <p><strong>Tujuan ${i + 1} : ${r?.detail_tujuan}</strong><br><span style="font-size:9">${waktu(r?.rill_wb)} (${r.rate_wb * 100}%*) s.d. ${waktu(r?.rill_wt)} (${r.rate_wt * 100}%*)</span></p>
+          <table cellspacing="0" width="100%">
+            <thead>
+              <tr>
+                <th style="${pad};width:38%;text-align:left">Daftar Rincian</th>
+                <th style="${pad};width:14%;text-align:center">Sumber Biaya</th>
+                <th style="${pad};width:26%;text-align:right">Total Biaya</th>
+                <th style="${pad};width:22%;text-align:center">Bukti</th>
+              </tr>
+            </thead>
+            <tbody>
+            ${garisBaris(`Tiket${rincianTeks(r, 'tiket')}`, `${r?.p_tiket}% PEMA`, rupiah(r?.rill_tiket), bukti(r, 'tiket', 'Tiket Pesawat'))}
+            ${garisBaris('Uang Makan', `${r?.p_um}% PEMA`, rupiah(r?.fix_um), '-')}
+            ${garisBaris('Transportasi Lokal', `${r?.p_tl}% PEMA`, rupiah(r?.fix_tr), bukti(r, 't_lokal', 'Transport Lokal'))}
+            ${garisBaris('Uang Saku', `${r?.p_us}% PEMA`, rupiah(r?.fix_us), '-')}
+            ${garisBaris(`Hotel${rincianTeks(r, 'hotel')}`, `${r?.p_hotel}% PEMA`, rupiah(r?.rill_hotel), bukti(r, 'hotel', 'Bill Hotel'))}
+            ${garisBaris(`Uang BBM${rincianTeks(r, 'bbm')}`, '100% PEMA', rupiah(r?.rill_bbm), bukti(r, 'bbm', 'BBM'))}
+            ${garisBaris(`Transportasi Umum${rincianTeks(r, 't_umum')}`, '100% PEMA', rupiah(r?.rill_t_umum), bukti(r, 't_umum', 'Transport Umum'))}
+            ${garisBaris('Total Biaya', '', rupiah(r?.jumlah_rill), '', true)}
+            </tbody>
+          </table>
+          ${harianTabel(r)}
+        </div>`;
+      }
+
+      const selisih = (detailSppd?.rill_biaya) - (detailSppd?.uang_muka) - (detailSppd?.rill_tiket);
+      const identitas = (label, isi) => `<tr><td style="${pad};width:32%">${label}</td><td style="${pad};width:68%">: ${isi ?? '-'}</td></tr>`;
 
       const html = `<p style="text-align:center;"><strong style="text-decoration:underline">DAFTAR RINCIAN BIAYA AKTUAL</strong><br>Nomor SPPD : ${detailSppd?.nomor_sppd.replaceAll(
         'ST',
@@ -678,50 +703,28 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
 
         <table cellpadding="5" cellspacing="0" width="100%">
           <tbody>
-            <tr>
-              <td style="width:50%;margin-bottom:5px; margin-top:4px; border-right:none">ID Karyawan</td </td>
-              <td style="width:50%;margin-bottom:5px; margin-top:4px;border-left:none" >: ${detailSppd?.employe_id
-        }</td>
-            </tr>
-            <tr>
-              <td style="width:50%;margin-bottom:5px; margin-top:4px; border-right:none">Nama Yang Melakukan Perjalanan Dinas</td </td>
-              <td style="width:50%;margin-bottom:5px; margin-top:4px;border-left:none" >: ${detailSppd?.nama
-        }</td>
-            </tr>
-            <tr>
-              <td style="width:50%;margin-bottom:5px; margin-top:4px; border-right:none">Jabatan</td </td>
-              <td style="width:50%;margin-bottom:5px; margin-top:4px;border-left:none" >: ${detailSppd?.jabatan
-        }</td>
-            </tr>
-            <tr>
-              <td style="width:50%;margin-bottom:5px; margin-top:4px; border-right:none">Golongan / Rate</td </td>
-              <td style="width:50%;margin-bottom:5px; margin-top:4px;border-left:none" >: ${detailSppd?.golongan
-        }</td>
-            </tr>
+            ${identitas('ID Karyawan', detailSppd?.employe_id)}
+            ${identitas('Nama Yang Melakukan Perjalanan Dinas', detailSppd?.nama)}
+            ${identitas('Jabatan', detailSppd?.jabatan)}
+            ${identitas('Golongan / Rate', detailSppd?.golongan)}
           </tbody>
         </table>
 
-         <table width="100%">
-      <tbody>
-      <tr>
-        <td style="width:100%; margin-top:7px">
-        <ol style="margin-top:-15;margin-bottom:-19">
-    ${tets}
-          </ol>
-          <span><strong>Total Aktual Biaya _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _${rupiah(detailSppd?.rill_biaya)}
-          <br/>
-          Bayar Vendor Tiket _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ${rupiah(detailSppd?.rill_tiket)}
-          <br/>
-          Total Uang Muka _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _<u>${rupiah(detailSppd?.uang_muka)}  </u>
-          <br/>
-          Total Selisih Biaya _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _   <i style="color:${(detailSppd?.rill_biaya - detailSppd?.uang_muka - detailSppd?.rill_tiket) < 0 ? 'red' : 'green'}">${rupiah((detailSppd?.rill_biaya) - (detailSppd?.uang_muka) - (detailSppd?.rill_tiket))}</i>
-          </strong>
-          </span>
-      </td>
-     </tr>
-    </tbody>
-   </table>
+        ${tets}
+
+        <div data-pdfmake="${tahan}">
+          <p><strong>Ringkasan Biaya</strong></p>
+          <table cellpadding="4" cellspacing="0" width="100%">
+            <tbody>
+              <tr><td style="${pad};width:74%">Total Aktual Biaya</td><td style="${pad};width:26%;text-align:right">${rupiah(detailSppd?.rill_biaya)}</td></tr>
+              <tr><td style="${pad}">Bayar Vendor Tiket</td><td style="${pad};text-align:right">${rupiah(detailSppd?.rill_tiket)}</td></tr>
+              <tr><td style="${pad}">Total Uang Muka</td><td style="${pad};text-align:right">${rupiah(detailSppd?.uang_muka)}</td></tr>
+              <tr><td style="${pad};background-color:#eef2f7"><strong>Total Selisih Biaya</strong></td><td style="${pad};text-align:right;background-color:#eef2f7"><strong style="color:${selisih < 0 ? 'red' : 'green'}">${rupiah(selisih)}</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
         <br>
+        ${lampiran.length ? `<p data-pdfmake="{&quot;pageBreak&quot;:&quot;before&quot;}" style="text-align:center;"><strong style="text-decoration:underline">LAMPIRAN BUKTI</strong><br><span style="font-size:9">Nomor SPPD : ${detailSppd?.nomor_sppd.replaceAll('ST', 'SPPD')}</span></p>${lampiran.map((l) => `<div data-pdfmake="${tahan}"><p><strong>Lampiran ${l.no}</strong> - ${l.label}<br><span style="font-size:9">Tujuan : ${l.tujuan}</span></p>${l.b64 ? `<img src="${l.b64}" style="width:320px" />` : `<p>Berkas PDF: <a href="${urlBerkas(l.path)}">${l.path.split('/').pop()}</a></p>`}<br></div>`).join('')}` : ''}
 
         `;
       setTimeout(() => {
