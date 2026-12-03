@@ -359,15 +359,14 @@ const AgenAi = () => {
             <div className={`agen-ai__kuota${kuota.habis ? ' habis' : ''}`} title="Batas pemakaian Alischa per karyawan, direset setiap pukul 00.00">
               <div className="agen-ai__kuota-teks">
                 <span>
-                  Hari ini: <strong>{kuota.pesan}</strong>
-                  {kuota.batas_pesan > 0 ? ` / ${kuota.batas_pesan}` : ''} pesan · <strong>{ringkas(kuota.token)}</strong>
+                  Hari ini: <strong>{ringkas(kuota.token)}</strong>
                   {kuota.batas_token > 0 ? ` / ${ringkas(kuota.batas_token)}` : ''} token
                 </span>
-                <span>{kuota.habis ? `Habis, pulih ${lamaReset(kuota.reset_dalam_menit)} lagi` : `Reset pukul 00.00 (${lamaReset(kuota.reset_dalam_menit)} lagi)`}</span>
+                <span>{kuota.habis ? `${kuota.sebab === 'pesan' ? 'Batas pesan harian tercapai' : 'Habis'}, pulih ${lamaReset(kuota.reset_dalam_menit)} lagi` : `Reset pukul 00.00 (${lamaReset(kuota.reset_dalam_menit)} lagi)`}</span>
               </div>
-              {kuota.batas_pesan > 0 || kuota.batas_token > 0 ? (
-                <div className="agen-ai__kuota-bar" role="progressbar" aria-label="Pemakaian harian" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, Math.max(kuota.batas_pesan > 0 ? (kuota.pesan / kuota.batas_pesan) * 100 : 0, kuota.batas_token > 0 ? (kuota.token / kuota.batas_token) * 100 : 0)))}>
-                  <span style={{ width: `${Math.min(100, Math.max(kuota.batas_pesan > 0 ? (kuota.pesan / kuota.batas_pesan) * 100 : 0, kuota.batas_token > 0 ? (kuota.token / kuota.batas_token) * 100 : 0))}%` }} />
+              {kuota.batas_token > 0 ? (
+                <div className="agen-ai__kuota-bar" role="progressbar" aria-label="Pemakaian token harian" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, (kuota.token / kuota.batas_token) * 100))}>
+                  <span style={{ width: `${kuota.habis && kuota.sebab === 'pesan' ? 100 : Math.min(100, (kuota.token / kuota.batas_token) * 100)}%` }} />
                 </div>
               ) : null}
             </div>
