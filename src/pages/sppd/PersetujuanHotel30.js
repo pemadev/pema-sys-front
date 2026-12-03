@@ -52,7 +52,8 @@ const PersetujuanHotel30 = () => {
         <Card>
           <CardBody>
             <h5>Persetujuan Klaim Biaya Hotel 30%</h5>
-            <table className="table table-sm mt-3">
+            <div className="table-responsive">
+<table className="table table-sm mt-3">
               <tbody>
                 <tr><td>Nama</td><td><b>{info.nama}</b></td></tr>
                 <tr><td>Jabatan</td><td>{info.jabatan || '-'}</td></tr>
@@ -70,6 +71,7 @@ const PersetujuanHotel30 = () => {
                 </tr>
               </tbody>
             </table>
+</div>
             <p>
               Dengan menyetujui, Anda menyatakan tidak menginap di hotel/penginapan atau tidak memiliki bill hotel pada periode tersebut,
               dan mengajukan 30% dari rate hotel yang disediakan perusahaan.

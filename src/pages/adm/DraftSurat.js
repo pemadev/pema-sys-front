@@ -13,6 +13,7 @@ import FMerge from './Fungsi/FMerge';
 import toRoman from './Fungsi/toRoman';
 import logo from '../../assets/images/qrcode/qr-code-logo.png';
 import '../sppd/style.scss';
+import { siapkanTab, tampilkanBerkas, tutupTab } from '../../utils/bukaDokumen';
 
 // Draft surat milik admin: belum bernomor dan belum masuk alur paraf. Nomor didapat setelah draft dilanjutkan dan di-submit.
 // Tampilan mengikuti daftar surat lain (ListSurat): tabel dengan kolom cari, tombol outline kecil, badge, dan paginasi.
@@ -37,6 +38,7 @@ const DraftSurat = ({ drafts, onLanjut, refresh }) => {
   // pratinjau PDF draft: nomor surat masih kosong (". . .") karena nomor baru didapat saat Submit
   const lihat = async (id) => {
     setViewId(id);
+    const tab = siapkanTab();
     try {
       const draft = (await api.get(`dapi/adm/draft/${id}`)).data.data;
       const signers = draft.divisi ? (await api.get(`dapi/adm/signers/${draft.divisi}`)).data.data : [];
@@ -54,8 +56,9 @@ const DraftSurat = ({ drafts, onLanjut, refresh }) => {
         qrCodeRef,
       );
       const url = await FMerge(pdf, (draft.fileLampiran || '').replace('data:application/pdf;base64,', ''));
-      window.open(url);
+      tampilkanBerkas(tab, url, 'draft-surat.pdf');
     } catch (err) {
+      tutupTab(tab);
       alert('error', err?.response?.data?.message || err.message || 'Gagal membuka draft');
     }
     setViewId('');

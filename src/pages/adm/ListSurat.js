@@ -26,6 +26,8 @@ import { lebarKolomTombol, terlebar } from "../../utils/lebarTombol";
 import { pasKolom } from "../../utils/lebarKolom";
 import { setelanTabel } from "../../utils/setelanTabel";
 import cetakAgenda from "../../utils/cetakAgenda";
+import { siapkanTab, tampilkanBerkas, tutupTab, urlBlob } from "../../utils/bukaDokumen";
+import PratinjauPdf from "../../components/PratinjauPdf";
 // import { width } from "@mui/system";
 // import { set } from "react-hook-form";
 
@@ -116,14 +118,19 @@ const ListSurat = ({ listSurat, valueNow, refresh, type, update, status }) => {
         reader.readAsDataURL(file);
     };
 
+    // tab dibuka saat tombol ditekan (Safari/Android memblokir tab yang dibuka setelah proses asinkron), isinya diisi setelah dokumen siap
     const lihatTtd = (row) => {
+        const tab = siapkanTab();
         api.get(`dapi/adm/surat/${row.id}/ttd-basah`)
             .then((res) => {
                 const { file, mime } = res.data.data;
-                const bytes = Uint8Array.from(atob(file), (c) => c.charCodeAt(0));
-                window.open(URL.createObjectURL(new Blob([bytes], { type: mime })));
+                const ekstensi = mime === 'application/pdf' ? 'pdf' : String(mime || '').split('/')[1] || 'pdf';
+                tampilkanBerkas(tab, urlBlob(file, mime), `surat-ttd.${ekstensi}`);
             })
-            .catch((err) => alert('error', err?.response?.data?.message || err.message));
+            .catch((err) => {
+                tutupTab(tab);
+                alert('error', err?.response?.data?.message || err.message);
+            });
     };
 
     const viewSurat = (id) => {
@@ -133,6 +140,7 @@ const ListSurat = ({ listSurat, valueNow, refresh, type, update, status }) => {
             lihatTtd(baris);
             return;
         }
+        const tab = siapkanTab();
         setLoadingView(id);
 
         setDetail(listSurat?.find((p) => p.id === id));
@@ -144,17 +152,24 @@ const ListSurat = ({ listSurat, valueNow, refresh, type, update, status }) => {
                 FMerge(pdf, deta?.fileLampiran)
                     .then((merged) => signSuratPdf(api, id, merged, deta?.tteCode))
                     .then((res) => {
-                        window.open(res);
-                        console.log(res);
+                        tampilkanBerkas(tab, res, `surat-${id}.pdf`);
+                    })
+                    .catch((e) => {
+                        console.log(e);
+                        tutupTab(tab);
                     });
             } catch (e) {
                 console.log(e);
+                tutupTab(tab);
             }
         }
         api
             .get(`dapi/adm/surat/detail/${id}`).then((res) => {
                 fetchData(res.data.data);
-                console.log(res.data.data)
+                setLoadingView('');
+            })
+            .catch(() => {
+                tutupTab(tab);
                 setLoadingView('');
             });
     }
@@ -296,29 +311,23 @@ Alasan (boleh kosong):`);
 
     const detailSm = async (id) => {
         setLoadingViewSM(id);
+        const tab = siapkanTab();
         await api.get(`dapi/adm/suratmasuk/detail/${id}`).then((res) => {
 
 
             FMerge(res.data.data.file_surat, '').then((t) => {
-                const newWindow = window.open(t);
-
-                if (!newWindow || newWindow.closed || typeof newWindow.closed === "undefined") {
-                    // Fallback untuk Safari atau jika popup diblokir
-                    // alert("Tidak dapat membuka tab baru. File akan diunduh.");
-                    const link = document.createElement("a");
-                    link.href = t;
-                    link.download = "file.txt"; // Nama file
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                }
-                URL.revokeObjectURL(t);
-
-                // window.open(t);
+                // tab yang disiapkan saat klik dipakai; bila diblokir (Safari) atau di Android, surat diunduh sebagai PDF
+                tampilkanBerkas(tab, t, `surat-masuk-${id}.pdf`);
+                setLoadingViewSM('');
+            }).catch(() => {
+                tutupTab(tab);
                 setLoadingViewSM('');
             });
 
-        })
+        }).catch(() => {
+            tutupTab(tab);
+            setLoadingViewSM('');
+        });
         return null;
     }
 
@@ -1011,9 +1020,7 @@ Alasan (boleh kosong):`);
                         <Disposisi data={dataIsi} refresh={refresh} closeModal={toggleModal} />
                     ) : isiModal === 'paraf' ? (
                         <div>
-                            <div style={{ height: '60vh' }}>
-                                <iframe src={`${pdfmerge}#toolbar=0&navpanes=0`} title="Surat" width="100%" height="100%" style={{ border: 'none' }} />
-                            </div>
+                            <PratinjauPdf src={pdfmerge} tinggi="60vh" judul="Surat" />
                             <Review data={dataIsi} className="mt-3" refresh={refresh} closeModal={toggleModal} />
 
 

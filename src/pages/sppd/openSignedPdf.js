@@ -1,6 +1,8 @@
 // Buka PDF di tab baru. Jika dokumen sudah punya TTE, PDF ditandatangani server lebih dulu
 // agar tanda tangan bisa diverifikasi di pembaca PDF. Jika sudah pernah ditandatangani,
 // file tersimpan langsung dipakai tanpa membuat ulang PDF di browser.
+import { siapkanTab, tampilkanBerkas } from '../../utils/bukaDokumen';
+
 const SILENT_REASONS = ['step_not_approved', 'no_signature'];
 
 // opsi.namaFile: unduh langsung sebagai file dengan nama itu (tanpa membuka tab); opsi.selesai: dipanggil setelah selesai atau gagal;
@@ -8,7 +10,7 @@ const SILENT_REASONS = ['step_not_approved', 'no_signature'];
 const openSignedPdf = (api, pdfMake, docDefinition, sppdId, type, kind = '', opsi = {}) => {
   const unduh = !!opsi.namaFile;
   const ambil = typeof opsi.ambil === 'function';
-  const win = unduh || ambil ? null : window.open('', '_blank');
+  const win = unduh || ambil ? null : siapkanTab('Menyiapkan dokumen...');
   const url = `dapi/sppd/pengajuan/sign-pdf/${sppdId}`;
 
   const show = (base64) => {
@@ -28,10 +30,9 @@ const openSignedPdf = (api, pdfMake, docDefinition, sppdId, type, kind = '', ops
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
       if (opsi.selesai) opsi.selesai();
-    } else if (win) {
-      win.location.href = blobUrl;
     } else {
-      window.open(blobUrl);
+      // tab yang disiapkan saat klik dipakai bila ada; di Android atau bila tab diblokir (Safari), dokumen diunduh
+      tampilkanBerkas(win, blobUrl, 'dokumen.pdf');
     }
   };
 

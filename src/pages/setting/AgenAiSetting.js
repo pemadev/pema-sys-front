@@ -16,6 +16,8 @@ const FormPengaturan = () => {
   const [kunci, setKunci] = useState('');
   const [model, setModel] = useState('');
   const [effort, setEffort] = useState('');
+  const [batasPesan, setBatasPesan] = useState('');
+  const [batasToken, setBatasToken] = useState('');
   const [simpan, setSimpan] = useState(false);
   const [uji, setUji] = useState(false);
   const [pesan, setPesan] = useState(null); // { warna, teks }
@@ -24,6 +26,8 @@ const FormPengaturan = () => {
     setData(d);
     setModel(d.model);
     setEffort(d.effort || '');
+    setBatasPesan(String(d.batas_pesan_harian ?? ''));
+    setBatasToken(String(d.batas_token_harian ?? ''));
   };
 
   const muat = useCallback(async () => {
@@ -43,7 +47,7 @@ const FormPengaturan = () => {
     setSimpan(true);
     setPesan(null);
     try {
-      const res = await api.put('dapi/ai/pengaturan', { kunci_api: kunci.trim() || null, model, effort: effort || null });
+      const res = await api.put('dapi/ai/pengaturan', { kunci_api: kunci.trim() || null, model, effort: effort || null, batas_pesan_harian: batasPesan.trim() === '' ? null : Number(batasPesan), batas_token_harian: batasToken.trim() === '' ? null : Number(batasToken) });
       terapkan(res.data.data);
       setKunci('');
       setPesan({ warna: 'success', teks: res.data.message });
@@ -129,6 +133,24 @@ const FormPengaturan = () => {
               </option>
             ))}
           </Input>
+        </div>
+      </div>
+
+      <div className="mb-4">
+        <div className="fw-bold mb-1">Batas pemakaian harian per karyawan</div>
+        <div className="small text-muted mb-2">
+          Setiap karyawan dibatasi per hari; hitungan direset otomatis pukul 00.00. Karyawan melihat sisa pemakaiannya di panel Alischa. Isi 0 untuk tanpa batas. Batas token
+          bersifat lunak: pesan yang sedang diproses boleh melewatinya, pesan berikutnya ditolak.
+        </div>
+        <div className="row g-3">
+          <div className="col-12 col-md-6">
+            <div className="small mb-1">Maksimal pesan per hari</div>
+            <Input id="ai-batas-pesan" aria-label="Maksimal pesan per hari" type="number" min="0" max="100000" step="1" value={batasPesan} onChange={(e) => setBatasPesan(e.target.value)} />
+          </div>
+          <div className="col-12 col-md-6">
+            <div className="small mb-1">Maksimal token per hari (masuk + keluar)</div>
+            <Input id="ai-batas-token" aria-label="Maksimal token per hari" type="number" min="0" max="1000000000" step="1000" value={batasToken} onChange={(e) => setBatasToken(e.target.value)} />
+          </div>
         </div>
       </div>
 

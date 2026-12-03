@@ -221,7 +221,7 @@ const RequestItem = ({ title, data, source, refetch }) => {
                     <Modal isOpen={modal2} toggle={toggle2.bind(null)} centered size="lg">
                       <ModalHeader toggle={toggle2.bind(null)}>Log</ModalHeader>
                       <ModalBody style={{ height: '500px', overflow: 'auto' }}>
-                        <Table hover>
+                        <Table responsive hover>
                           <tbody>
                             {actLog?.map((l) => (
                               <tr key={l.id_log}>

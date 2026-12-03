@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import useAxios from '../../../hooks/useAxios';
 import DocusignForm from './DocusignForm';
 import PopupConfirmation from '../../../components/popup/PopupConfirmation';
+import { siapkanTab, tampilkanBerkas, tutupTab } from '../../../utils/bukaDokumen';
 
 const STATUS = {
   pending: { color: 'warning', label: 'Menunggu' },
@@ -71,8 +72,14 @@ const Docusign = () => {
   };
 
   const download = async (doc, type) => {
-    const res = await api.get(`dapi/docusign/detail/${doc.id}/file`, { params: { type }, responseType: 'blob' });
-    window.open(URL.createObjectURL(res.data), '_blank');
+    const tab = siapkanTab();
+    try {
+      const res = await api.get(`dapi/docusign/detail/${doc.id}/file`, { params: { type }, responseType: 'blob' });
+      tampilkanBerkas(tab, URL.createObjectURL(res.data), `docusign-${doc.id}.pdf`);
+    } catch (e) {
+      tutupTab(tab);
+      throw e;
+    }
   };
 
   if (creating) {

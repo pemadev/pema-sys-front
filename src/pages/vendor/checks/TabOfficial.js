@@ -26,7 +26,7 @@ const TabOfficial = ({ companyId }) => {
           'Something went wrong.'
         ) : (
           <>
-            <Table hover bordered>
+            <Table responsive hover bordered>
               <thead>
                 <tr>
                   <th width="50">#</th>

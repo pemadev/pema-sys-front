@@ -172,7 +172,7 @@ const ReviewTab = ({ setTotalReview }) => {
         <CardTitle tag="h4">
         <Badge color="success">Approved</Badge>
         </CardTitle>
-        <Table className="no-wrap mt-3 align-middle" hover style={{ zIndex: '-1' }}>
+        <Table responsive className="no-wrap mt-3 align-middle" hover style={{ zIndex: '-1' }}>
         <thead>
         <tr>
         <th>#</th>

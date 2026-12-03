@@ -171,6 +171,7 @@ const DashboardDirek = () => {
             <Col lg={5} className="mt-3">
               <div>
                 <Table
+                  responsive
                   className="dash-table text-nowrap mt-n3 mb-0 align-middle custom-table"
                   borderless
                 >

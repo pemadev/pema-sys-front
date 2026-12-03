@@ -7,6 +7,7 @@ import renderMarkdown from './renderMarkdown';
 import ProsesAi from './ProsesAi';
 import { JENIS_TERIMA, MAKS_LAMPIRAN, bacaLampiran, susunRiwayat, ukuranTeks } from './lampiran';
 import { NAMA_AGEN, SEBUTAN_AGEN } from './namaAgen';
+import IkonAlischa from './IkonAlischa';
 import './AgenAi.scss';
 
 // pemisah antara isi jawaban dan status akhir (JSON) pada aliran teks dari server
@@ -21,6 +22,22 @@ const SARAN = [
   'Buatkan surat dinas dalam format Word',
   'Ubah lampiran ini menjadi Excel',
 ];
+
+// angka ringkas: 85.300 menjadi "85 rb", 1.200.000 menjadi "1,2 jt"
+const ringkas = (n) => {
+  const v = Number(n) || 0;
+  if (v >= 1000000) return `${(v / 1000000).toFixed(1).replace('.', ',').replace(',0', '')} jt`;
+  if (v >= 1000) return `${Math.round(v / 1000)} rb`;
+
+  return String(v);
+};
+
+// sisa waktu sampai reset (pukul 00.00) dalam kata
+const lamaReset = (menit) => {
+  const m = Math.max(1, Number(menit) || 1);
+
+  return m >= 60 ? `${Math.floor(m / 60)} jam ${m % 60} menit` : `${m} menit`;
+};
 
 let urutan = 0;
 const idBaru = () => {
@@ -57,10 +74,20 @@ const AgenAi = () => {
   const [lihatRiwayat, setLihatRiwayat] = useState(false); // daftar percakapan saya menggantikan area pesan
   const [riwayatSaya, setRiwayatSaya] = useState({ memuat: false, daftar: [], halaman: 1, terakhir: 1, galat: '' });
   const [seret, setSeret] = useState(false);
+  const [kuota, setKuota] = useState(null); // batas dan pemakaian harian saya (direset pukul 00.00)
   const batalRef = useRef(null);
   const daftarRef = useRef(null);
   const inputRef = useRef(null);
   const berkasRef = useRef(null);
+
+  // kuota harian dimuat setiap panel dibuka
+  useEffect(() => {
+    if (!buka) return;
+    api
+      .get('dapi/ai/kuota')
+      .then((res) => setKuota(res.data?.data || null))
+      .catch(() => {});
+  }, [buka, api]);
 
   // gulir ke pesan terbaru saat ada isi baru
   useEffect(() => {
@@ -116,6 +143,11 @@ const AgenAi = () => {
   const kirim = async (isiTeks) => {
     const isi = (isiTeks ?? teks).trim();
     if ((!isi && lampiran.length === 0) || sibuk) return;
+    if (kuota?.habis) {
+      setGalat(`Batas pemakaian harian sudah tercapai. Dapat dipakai lagi pukul 00.00 (sekitar ${lamaReset(kuota.reset_dalam_menit)} lagi).`);
+
+      return;
+    }
     setGalat('');
     setLihatRiwayat(false);
     const pengguna = { id: idBaru(), role: 'user', text: isi, attachments: lampiran };
@@ -151,6 +183,7 @@ const AgenAi = () => {
       );
       const akhir = uraiAliran(String(res.data ?? ''));
       if (akhir.status?.percakapan_id) setPercakapanId(akhir.status.percakapan_id);
+      if (akhir.status?.kuota) setKuota(akhir.status.kuota);
       perbarui(akhir.isi, akhir.status && akhir.status.status !== 'ok' ? akhir.status : null, false);
     } catch (e) {
       if (e?.code === 'ERR_CANCELED') {
@@ -161,6 +194,7 @@ const AgenAi = () => {
         try {
           const j = typeof badan === 'string' ? JSON.parse(badan) : badan;
           alasan = j?.message || Object.values(j?.errors || {})[0]?.[0] || alasan;
+          if (j?.kuota) setKuota(j.kuota);
         } catch (er) {
           // badan bukan JSON: pakai pesan bawaan
         }
@@ -268,7 +302,7 @@ const AgenAi = () => {
         >
           <div className="agen-ai__kepala">
             <div className="agen-ai__judul">
-              <MaterialIcon icon="smart_toy" />
+              <IkonAlischa className="agen-ai__bot" />
               <span>
                 {NAMA_AGEN}
                 <small>{SEBUTAN_AGEN}</small>
@@ -317,6 +351,24 @@ const AgenAi = () => {
                 <button type="button" className="agen-ai__riwayat-lagi" onClick={() => muatRiwayat(riwayatSaya.halaman + 1)}>
                   Tampilkan lebih banyak
                 </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {kuota ? (
+            <div className={`agen-ai__kuota${kuota.habis ? ' habis' : ''}`} title="Batas pemakaian Alischa per karyawan, direset setiap pukul 00.00">
+              <div className="agen-ai__kuota-teks">
+                <span>
+                  Hari ini: <strong>{kuota.pesan}</strong>
+                  {kuota.batas_pesan > 0 ? ` / ${kuota.batas_pesan}` : ''} pesan · <strong>{ringkas(kuota.token)}</strong>
+                  {kuota.batas_token > 0 ? ` / ${ringkas(kuota.batas_token)}` : ''} token
+                </span>
+                <span>{kuota.habis ? `Habis, pulih ${lamaReset(kuota.reset_dalam_menit)} lagi` : `Reset pukul 00.00 (${lamaReset(kuota.reset_dalam_menit)} lagi)`}</span>
+              </div>
+              {kuota.batas_pesan > 0 || kuota.batas_token > 0 ? (
+                <div className="agen-ai__kuota-bar" role="progressbar" aria-label="Pemakaian harian" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(100, Math.max(kuota.batas_pesan > 0 ? (kuota.pesan / kuota.batas_pesan) * 100 : 0, kuota.batas_token > 0 ? (kuota.token / kuota.batas_token) * 100 : 0)))}>
+                  <span style={{ width: `${Math.min(100, Math.max(kuota.batas_pesan > 0 ? (kuota.pesan / kuota.batas_pesan) * 100 : 0, kuota.batas_token > 0 ? (kuota.token / kuota.batas_token) * 100 : 0))}%` }} />
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -419,7 +471,7 @@ const AgenAi = () => {
                   <MaterialIcon icon="stop" />
                 </button>
               ) : (
-                <button type="button" className="agen-ai__kirim" onClick={() => kirim()} disabled={!teks.trim() && lampiran.length === 0} title="Kirim" aria-label="Kirim">
+                <button type="button" className="agen-ai__kirim" onClick={() => kirim()} disabled={(!teks.trim() && lampiran.length === 0) || !!kuota?.habis} title={kuota?.habis ? 'Batas harian tercapai' : 'Kirim'} aria-label="Kirim">
                   <MaterialIcon icon="send" />
                 </button>
               )}
@@ -428,8 +480,12 @@ const AgenAi = () => {
         </div>
       ) : null}
 
-      <button type="button" className="agen-ai__tombol" onClick={() => setBuka((b) => !b)} aria-label={`Buka ${NAMA_AGEN}`} aria-expanded={buka} title={`${NAMA_AGEN} - ${SEBUTAN_AGEN}`}>
-        <MaterialIcon icon={buka ? 'close' : 'smart_toy'} />
+      <button type="button" className={`agen-ai__tombol${buka ? ' terbuka' : ''}`} onClick={() => setBuka((b) => !b)} aria-label={`Buka ${NAMA_AGEN}`} aria-expanded={buka} title={`${NAMA_AGEN} - ${SEBUTAN_AGEN}`}>
+        {buka ? (
+          <MaterialIcon icon="close" />
+        ) : (
+          <IkonAlischa className="agen-ai__bot" />
+        )}
       </button>
     </div>
   );

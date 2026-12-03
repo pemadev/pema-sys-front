@@ -120,7 +120,7 @@ const TabDocument = ({ companyId }) => {
         {aktaIsLoading ? (
           'Loading..'
         ) : akta?.length > 0 ? (
-          <Table hover bordered>
+          <Table responsive hover bordered>
             <thead>
               <tr>
                 <th style={{ textAlign: 'center' }} width="50">
@@ -171,7 +171,7 @@ const TabDocument = ({ companyId }) => {
         {izinIsLoading ? (
           'Loading..'
         ) : izin?.length > 0 ? (
-          <Table hover bordered>
+          <Table responsive hover bordered>
             <thead>
               <tr>
                 <th style={{ textAlign: 'center' }} width="50">

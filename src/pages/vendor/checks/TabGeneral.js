@@ -59,7 +59,7 @@ const TabGeneral = ({ companyId, setSelectedName }) => {
       ) : error ? (
         'Something went wrong.'
       ) : (
-        <Table className="w-100">
+        <Table responsive className="w-100">
           <tbody>
             <tr>
               <td width="300">Bentuk Perusahaan</td>

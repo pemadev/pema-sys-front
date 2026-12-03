@@ -19,6 +19,7 @@ import { alert } from '../../components/atoms/Toast';
 import logo from '../../assets/images/qrcode/qr-code-logo.png';
 import toRoman from './Fungsi/toRoman';
 import unduhSuratBasah from './Fungsi/unduhSuratBasah';
+import PratinjauPdf from '../../components/PratinjauPdf';
 
 const TulisSurat = ({ divisis, mydivisi, refresh, func1, detailSurat, updateForm, onSubmitted }) => {
   const baseURL1 = process.env.REACT_APP_FRONTEND;
@@ -571,14 +572,7 @@ const TulisSurat = ({ divisis, mydivisi, refresh, func1, detailSurat, updateForm
       {berang === 'form3' ? (
         <Box className="pe-4 ps-4 mt-5">
           {mergedSurat !== '' ? (
-            <object
-              data={`${mergedSurat}#navpanes=0`}
-              type="application/pdf"
-              width="100%"
-              height="580"
-            >
-              Load
-            </object>
+            <PratinjauPdf src={mergedSurat} tinggi="580px" judul="Surat" />
           ) : (
             <Loader />
           )}

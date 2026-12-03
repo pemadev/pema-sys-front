@@ -17,6 +17,7 @@
     .two-column {
       .firstDD {
         width: 400px;
+        max-width: calc(100vw - 16px);
         .nav-item {
           width: 50%;
           float: left;

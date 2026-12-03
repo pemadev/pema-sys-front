@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { siapkanTab, tampilkanBerkas, tutupTab } from '../../utils/bukaDokumen';
 import PropTypes from 'prop-types';
 import { Alert, Button, Card, Col, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader, Row } from 'reactstrap';
 import MaterialIcon from '@material/react-material-icon';
@@ -1072,7 +1073,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       return;
     }
     // tab dibuka sekarang (saat tombol ditekan) supaya tidak diblokir peramban; isinya diisi setelah semua dokumen siap
-    const jendela = window.open('', '_blank');
+    const jendela = siapkanTab('Menyiapkan dokumen...');
     const hasil = [];
     const ikut = [];
     const lewat = [];
@@ -1121,12 +1122,10 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       const { default: gabungkanPdf } = await import('./gabungPdf');
       const gabung = await gabungkanPdf(hasil);
       const url = URL.createObjectURL(new Blob([gabung], { type: 'application/pdf' }));
-      if (jendela && !jendela.closed) jendela.location.href = url;
-      else window.open(url, '_blank');
-      setTimeout(() => URL.revokeObjectURL(url), 120000);
-      setProsesCetak({ jalan: false, langkah: '', galat: '', selesai: `Terbuka di tab baru: ${ikut.join(', ')}.${lewat.length ? ` Dilewati: ${lewat.join('; ')}.` : ''}` });
+      const cara = tampilkanBerkas(jendela, url, `${String(detailSppd?.nomor_sppd || 'sppd').replace(/[^\w.-]+/g, '-')}.pdf`);
+      setProsesCetak({ jalan: false, langkah: '', galat: '', selesai: `${cara === 'tab' ? 'Terbuka di tab baru' : 'Diunduh'}: ${ikut.join(', ')}.${lewat.length ? ` Dilewati: ${lewat.join('; ')}.` : ''}` });
     } catch (e) {
-      if (jendela && !jendela.closed) jendela.close();
+      tutupTab(jendela);
       setLoading(false);
       setProsesCetak({ jalan: false, langkah: '', galat: e?.response?.data?.message || e?.message || 'Dokumen gagal dibuat.', selesai: '' });
     }

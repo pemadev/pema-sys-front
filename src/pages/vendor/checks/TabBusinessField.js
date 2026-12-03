@@ -23,7 +23,7 @@ const TabBusinessField = ({ companyId }) => {
       ) : error ? (
         'Something went wrong.'
       ) : data?.length > 0 ? (
-        <Table hover bordered>
+        <Table responsive hover bordered>
           <thead>
             <tr>
               <th width="50">#</th>

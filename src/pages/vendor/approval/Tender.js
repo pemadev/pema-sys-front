@@ -132,7 +132,7 @@ const Tender = () => {
                   <Badge color="primary"># {i + 1}</Badge>
                 </div>
               </div>
-              <Table bordered className="mt-3">
+              <Table responsive bordered className="mt-3">
                 <thead>
                   <tr>
                     <th colSpan="2">Peserta Tender</th>
@@ -151,7 +151,7 @@ const Tender = () => {
               </Table>
 
               {t.status_approval === 'submit_tahap_2' && (
-                <Table bordered className="mt-3">
+                <Table responsive bordered className="mt-3">
                   <thead>
                     <tr>
                       <th colSpan="2">Peserta Tahap II</th>
@@ -182,7 +182,7 @@ const Tender = () => {
               {t.status_approval === 'submit_pemenang' && (
                 <>
                   {t.sistem_kualifikasi === 'pra kualifikasi' && (
-                    <Table bordered className="mt-3">
+                    <Table responsive bordered className="mt-3">
                       <thead>
                         <tr>
                           <th colSpan="2">Peserta Tahap II</th>
@@ -200,7 +200,7 @@ const Tender = () => {
                       </tbody>
                     </Table>
                   )}
-                  <Table hover bordered className="mt-3">
+                  <Table responsive hover bordered className="mt-3">
                     <thead>
                       <tr>
                         <th colSpan="2">Pemenang</th>

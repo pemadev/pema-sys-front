@@ -18,10 +18,12 @@
 
 .notif-view {
   width: 420px;
+  max-width: calc(100vw - 16px);
 }
 
 .account-view {
   width: 350px;
+  max-width: calc(100vw - 16px);
 }
 
 .apps-button {

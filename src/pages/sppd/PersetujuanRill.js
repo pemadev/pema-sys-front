@@ -50,7 +50,8 @@ const PersetujuanRill = () => {
         <Card>
           <CardBody>
             <h5>Tanda Tangan Daftar Rincian Pengeluaran Riil</h5>
-            <table className="table table-sm mt-3">
+            <div className="table-responsive">
+<table className="table table-sm mt-3">
               <tbody>
                 <tr>
                   <td>Nama</td>
@@ -76,6 +77,7 @@ const PersetujuanRill = () => {
                 </tr>
               </tbody>
             </table>
+</div>
             {info.berkas ? (
               <p>
                 <a href={`${base}/sppd/${info.berkas}`} target="_blank" rel="noreferrer">

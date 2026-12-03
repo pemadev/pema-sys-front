@@ -128,7 +128,7 @@ const CheckDocument = ({
         </div>
       </ModalHeader>
       <ModalBody>
-        <Table bordered hover>
+        <Table responsive bordered hover>
           <tbody>
             {fieldsActive.map((field) =>
               Object.keys(documentsCheck).map(

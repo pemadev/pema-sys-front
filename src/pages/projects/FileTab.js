@@ -36,7 +36,7 @@ const FileTab = () => {
         ) : error ? (
           'Something went wrong.'
         ) : (
-          <Table className="no-wrap align-middle" hover style={{ zIndex: '-1', fontSize: '13px' }}>
+          <Table responsive className="no-wrap align-middle" hover style={{ zIndex: '-1', fontSize: '13px' }}>
             <thead>
               <tr>
                 <th width="60">#</th>
