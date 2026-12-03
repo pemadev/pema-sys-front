@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { siapkanTab, tampilkanBerkas, tutupTab } from '../../utils/bukaDokumen';
 import PropTypes from 'prop-types';
 import { Alert, Button, Card, Col, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader, Row } from 'reactstrap';
 import MaterialIcon from '@material/react-material-icon';
@@ -9,6 +8,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 import './ModalDocs.scss';
 import { QRCode } from 'react-qrcode-logo';
+import { siapkanTab, tampilkanBerkas, tutupTab } from '../../utils/bukaDokumen';
 import { alert } from '../../components/atoms/Toast';
 import logo from '../../assets/images/qrcode/qr-code-logo.png';
 import openSignedPdf from './openSignedPdf';
