@@ -846,3 +846,33 @@
   font-weight: 400;
   color: #6b7686;
 }
+
+/* dokumen pendukung: kartu seragam, tiga kolom sejajar di layar lebar (dua di tablet, satu di HP) */
+.rl-dok-daftar { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(240px, calc((100% - 24px) / 3)), 1fr)); gap: 12px; align-items: stretch; }
+.rl-dok { display: flex; flex-direction: column; min-width: 0; padding: 14px; border: 1px solid var(--rl-garis); border-radius: 12px; background: #fff; }
+.rl-dok-kepala { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 2.7em; }
+.rl-dok-judul { font-size: 0.9rem; font-weight: 600; line-height: 1.35; color: var(--rl-teks); overflow-wrap: anywhere; }
+.rl-dok-tag { flex: 0 0 auto; margin-top: 1px; padding: 1px 9px; border-radius: 999px; background: var(--rl-latar); border: 1px solid var(--rl-garis); color: var(--rl-redup); font-size: 0.7rem; font-weight: 600; line-height: 1.5; }
+.rl-dok-tag.wajib { background: var(--rl-merah-lembut); border-color: transparent; color: var(--rl-merah); }
+.rl-dok-ket { margin: 4px 0 12px; color: var(--rl-redup); font-size: 0.78rem; line-height: 1.45; }
+/* kotak berkas menempel di dasar kartu supaya sejajar antar kartu */
+.rl-dok > .rl-berkas { margin-top: auto; width: 100%; }
+@media (max-width: 767.98px) {
+  .rl-dok-daftar { grid-template-columns: minmax(0, 1fr); }
+  .rl-dok-kepala { min-height: 0; }
+}
+
+/* surat pernyataan rill: pilihan cara tanda tangan, penjelasan alur digital */
+.rl-mode { display: flex; gap: 4px; padding: 3px; margin-bottom: 10px; border: 1px solid var(--rl-garis); border-radius: 10px; background: var(--rl-latar); }
+.rl-mode button { flex: 1 1 0; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--rl-redup); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.rl-mode button.aktif { background: #fff; color: var(--rl-teks); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.rl-rill-info { display: flex; flex-direction: column; gap: 8px; margin-top: auto; font-size: 0.8rem; color: var(--rl-teks); }
+.rl-rill-info p { margin: 0; line-height: 1.45; }
+.rl-rill-info .material-icons { font-size: 16px; vertical-align: -3px; color: var(--rl-hijau); }
+.rl-rill-catatan { padding: 8px 10px; border-radius: 8px; background: #fff8e6; color: #8a5a00; }
+.rl-rill-catatan .material-icons { color: #b7791f; }
+.rl-dok > .rl-tambah-kecil { margin-bottom: 8px; align-self: flex-start; }
+
+/* hotel melebihi batas: nilai yang diinput dan yang tercover */
+.rl-info-hotel { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: #fff7e6; color: #8a5200; font-size: 0.82rem; line-height: 1.4; }
+.rl-info-hotel i { flex: 0 0 auto; font-size: 18px; }

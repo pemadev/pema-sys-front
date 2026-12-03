@@ -326,3 +326,33 @@
 .bx-opsi input { accent-color: #d9534f; }
 .bx-opsi .pe-nomor { background: #9aa4b5; }
 .bx-teks { display: flex; flex-direction: column; min-width: 0; }
+
+/* ringkasan status di bawah nomor ST: label di kiri, nilai berwarna di kanan, sejajar per baris */
+.sel-status { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 1px; font-size: 11px; line-height: 1.35; margin-top: 2px; }
+.sel-st-baris { display: contents; }
+.sel-st-nama { color: #6b7280; white-space: nowrap; }
+.sel-st-nilai { font-weight: 600; white-space: nowrap; }
+.sel-st-ok { color: #15803d; }
+.sel-st-tunggu { color: #b45309; }
+.sel-st-tolak { color: #b91c1c; }
+.sel-st-kosong { color: #9ca3af; font-weight: 500; }
+.sel-st-void { color: #374151; }
+.sel-tujuan { display: flex; flex-direction: column; line-height: 1.25; }
+.sel-tujuan + .sel-tujuan { margin-top: 4px; }
+.sel-tujuan .sel-kecil { color: #6b7280; font-size: 11px; }
+.aksi-admin .aksi-dua-baris { flex-direction: column; gap: 0; padding-top: 3px; padding-bottom: 3px; line-height: 1.2; }
+.aksi-judul-utama { display: inline-flex; align-items: center; gap: 4px; }
+.aksi-ket { display: block; max-width: 100%; font-size: 10px; font-weight: 500; opacity: 0.85; white-space: normal; text-align: center; line-height: 1.1; }
+
+/* tombol utama dan menu More berukuran sama (lebar dan tinggi) */
+.aksi-sama { align-items: stretch; }
+.aksi-sama > .dropdown { display: flex; }
+.aksi-sama .aksi-utama, .aksi-sama .aksi-lain { box-sizing: border-box; width: 92px; min-width: 92px; max-width: 92px; min-height: 38px; justify-content: center; align-items: center; }
+.aksi-sama .aksi-lain { height: 100%; }
+
+.aksi-judul-utama { font-weight: 700; letter-spacing: 0.01em; }
+
+.aksi-seragam { align-items: stretch; }
+.aksi-seragam > .dropdown { display: flex; }
+.aksi-seragam .aksi-utama, .aksi-seragam .aksi-lain { box-sizing: border-box; width: 84px; min-width: 84px; max-width: 84px; justify-content: center; align-items: center; }
+.aksi-seragam .aksi-lain { height: 100%; }

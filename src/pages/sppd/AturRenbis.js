@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, CardBody, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader, Progress } from 'reactstrap';
 import { confirmAlert } from 'react-confirm-alert';
 import useAxios from '../../hooks/useAxios';
@@ -48,7 +48,8 @@ const gaya = `
   .rb-tabel tfoot{border:1px solid rgba(128,128,128,.22);border-radius:14px;padding:.6rem .9rem;background:rgba(128,128,128,.05)}
   .rb-tabel tfoot tr{display:flex;flex-wrap:wrap;justify-content:space-between}
   .rb-tabel tfoot th{width:auto;border:0;padding:.2rem 0}
-  .rb-atas .btn-tambah{width:100%}
+  .rb-atas .rb-tombol{width:100%}
+  .rb-atas .rb-tombol .btn{flex:1 1 45%}
 }
 `;
 
@@ -65,6 +66,9 @@ const AturRenbis = () => {
   const [saving, setSaving] = useState(false);
   const [tahunBaru, setTahunBaru] = useState('');
   const [jumlahTanpa, setJumlahTanpa] = useState(0);
+  const berkasRef = useRef(null);
+  const [mengimpor, setMengimpor] = useState(false);
+  const [hasilImpor, setHasilImpor] = useState(null); // ringkasan impor Excel (ditambah, dilewati, ditolak)
   // 'tanpa' = tab renbis yang belum punya tahun
   const tanpaTahun = tahun === 'tanpa';
 
@@ -177,6 +181,49 @@ const AturRenbis = () => {
     );
   }
 
+  // ---- Excel: format impor, impor (renbis yang sudah ada dilewati server), dan unduhan per tahun
+  const unduhFormat = async () => {
+    try {
+      const { unduhFormatRenbis } = await import('./renbisExcel');
+      await unduhFormatRenbis();
+    } catch (e) {
+      alert('error', e?.message || 'Format gagal dibuat.');
+    }
+  };
+  const pilihBerkas = async (e) => {
+    const berkas = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!berkas) return;
+    if (!/\.xlsx$/i.test(berkas.name)) {
+      alert('error', 'Gunakan berkas Excel (.xlsx). Unduh formatnya lebih dulu bila belum punya.');
+      return;
+    }
+    setMengimpor(true);
+    try {
+      const { bacaExcelRenbis } = await import('./renbisExcel');
+      const { baris } = await bacaExcelRenbis(berkas);
+      if (baris.length === 0) {
+        alert('error', 'Tidak ada baris data pada berkas. Isi mulai baris 2 sesuai format.');
+        return;
+      }
+      const res = await api.post('dapi/renbis/impor', { baris });
+      setHasilImpor(res.data.data);
+      muat(tahun);
+    } catch (err) {
+      alert('error', err?.response?.data?.message || err?.message || 'Impor gagal dibaca.');
+    } finally {
+      setMengimpor(false);
+    }
+  };
+  const unduhTahun = async () => {
+    try {
+      const { unduhRenbisTahun } = await import('./renbisExcel');
+      await unduhRenbisTahun(tahun, rows);
+    } catch (e) {
+      alert('error', e?.message || 'Unduhan gagal dibuat.');
+    }
+  };
+
   return (
     <>
       <style>{gaya}</style>
@@ -187,9 +234,21 @@ const AturRenbis = () => {
               <h4 className="rb-judul">Atur Renbis</h4>
               <p className="rb-sub">Kelola renbis (RKAP PEMA) per tahun anggaran dan pantau pemakaiannya. Pengajuan SPPD memilih RKAP dari daftar tahun berjalan.</p>
             </div>
-            <Button color="primary" className="btn-tambah" onClick={() => buka(null)}>
-              + Tambah Renbis
-            </Button>
+            <div className="d-flex flex-wrap gap-2 rb-tombol">
+              <Button color="primary" className="btn-tambah" onClick={() => buka(null)}>
+                + Tambah Renbis
+              </Button>
+              <Button color="primary" outline onClick={unduhFormat} title="Unduh format Excel untuk impor renbis">
+                Unduh Format
+              </Button>
+              <input ref={berkasRef} type="file" accept=".xlsx" hidden onChange={pilihBerkas} />
+              <Button color="primary" outline disabled={mengimpor} onClick={() => berkasRef.current && berkasRef.current.click()} title="Impor renbis dari Excel; yang sudah ada dilewati">
+                {mengimpor ? 'Mengimpor...' : 'Impor Excel'}
+              </Button>
+              <Button color="primary" outline disabled={tanpaTahun || rows.length === 0} onClick={unduhTahun} title={`Unduh daftar renbis ${tanpaTahun ? '' : tahun} (Excel)`}>
+                {tanpaTahun ? 'Unduh Tahun' : `Unduh ${tahun}`}
+              </Button>
+            </div>
           </div>
 
           <div className="rb-tahun">
@@ -356,6 +415,64 @@ const AturRenbis = () => {
           </Button>
           <Button color="primary" onClick={simpan} disabled={saving}>
             {saving ? 'Menyimpan...' : 'Simpan'}
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      <Modal isOpen={!!hasilImpor} toggle={() => setHasilImpor(null)} centered scrollable size="lg">
+        <ModalHeader toggle={() => setHasilImpor(null)}>Hasil Impor Renbis</ModalHeader>
+        <ModalBody>
+          {hasilImpor ? (
+            <>
+              <div className="d-flex flex-wrap gap-2 mb-3">
+                <span className="badge bg-success p-2">{hasilImpor.ditambah} ditambahkan</span>
+                <span className="badge bg-secondary p-2">{hasilImpor.dilewati} dilewati (sudah ada atau ganda)</span>
+                <span className={`badge p-2 ${hasilImpor.ditolak > 0 ? 'bg-danger' : 'bg-light text-dark'}`}>{hasilImpor.ditolak} ditolak</span>
+              </div>
+              {hasilImpor.rincian_ditambah?.length ? (
+                <>
+                  <h6>Ditambahkan</h6>
+                  <ul className="small">
+                    {hasilImpor.rincian_ditambah.map((x) => (
+                      <li key={`t-${x.no}`}>
+                        Baris {x.no}: {x.renbis} ({x.tahun})
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {hasilImpor.rincian_dilewati?.length ? (
+                <>
+                  <h6>Dilewati</h6>
+                  <ul className="small">
+                    {hasilImpor.rincian_dilewati.map((x) => (
+                      <li key={`l-${x.no}`}>
+                        Baris {x.no}: {x.renbis} ({x.tahun}) - {x.alasan}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {hasilImpor.rincian_ditolak?.length ? (
+                <>
+                  <h6 className="text-danger">Ditolak</h6>
+                  <ul className="small">
+                    {hasilImpor.rincian_ditolak.map((x) => (
+                      <li key={`d-${x.no}`}>
+                        Baris {x.no}
+                        {x.renbis ? `: ${x.renbis}` : ''} - {x.alasan}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              <p className="small text-muted mb-0">Renbis yang sudah ada tidak diubah. Untuk mengubahnya gunakan tombol Ubah.</p>
+            </>
+          ) : null}
+        </ModalBody>
+        <ModalFooter>
+          <Button color="primary" onClick={() => setHasilImpor(null)}>
+            Tutup
           </Button>
         </ModalFooter>
       </Modal>

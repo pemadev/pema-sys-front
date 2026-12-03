@@ -1,0 +1,200 @@
+// Menu utama (horizontal di desktop, laci di layar kecil): rapi, mudah disentuh, dan terbaca aktif / terbuka.
+// Dimuat setelah _horizontal dan _sidebar; hanya mengubah tampilan, struktur menu tidak berubah.
+
+.horizontalNav {
+  border-bottom: 1px solid rgba(16, 24, 40, 0.08);
+
+  .nav {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .nav-link {
+    align-items: center;
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    white-space: nowrap;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.15s, background-color 0.15s;
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -2px;
+      opacity: 1;
+    }
+  }
+
+  // penanda halaman aktif: garis bawah tipis (desktop), blok berwarna (laci)
+  .activeLink > .nav-link,
+  .activeParent > .nav-link,
+  .navInduk.isOpen > .nav-link {
+    opacity: 1;
+    font-weight: 600;
+  }
+
+  // angka / label kecil di menu
+  .badge {
+    min-width: 20px;
+    padding: 0.3em 0.55em;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+    border-radius: 999px;
+    text-align: center;
+  }
+
+  .navPanah {
+    font-size: 0.7rem;
+    transition: transform 0.2s;
+  }
+  .navInduk.isOpen .navPanah {
+    transform: rotate(180deg);
+  }
+
+  .firstDD {
+    .nav-link {
+      font-size: 0.875rem;
+      border-radius: 8px;
+
+      &:hover {
+        padding-left: 15px; // tidak bergeser saat disorot
+        background: rgba(16, 24, 40, 0.06);
+      }
+    }
+    .activeLink > .nav-link {
+      background: rgba(16, 24, 40, 0.07);
+    }
+  }
+}
+
+@include media-breakpoint-up(lg) {
+  .horizontalNav {
+    .nav-link {
+      position: relative;
+      padding: 12px 11px;
+    }
+    .activeLink > .nav-link,
+    .activeParent > .nav-link {
+      &::after {
+        content: '';
+        position: absolute;
+        left: 11px;
+        right: 11px;
+        bottom: 4px;
+        height: 2px;
+        border-radius: 2px;
+        background: currentColor;
+      }
+    }
+
+    .firstDD {
+      min-width: 240px;
+      margin-top: 2px;
+      padding: 8px;
+      border: 1px solid rgba(16, 24, 40, 0.08);
+      border-radius: 12px;
+      box-shadow: 0 14px 32px rgba(16, 24, 40, 0.16);
+      z-index: 20;
+    }
+    // buka / tutup dikendalikan state (hover mouse, klik, keyboard) di NavSubItem; hover CSS bawaan dimatikan
+    // supaya menu bisa ditutup dengan klik walau kursor masih di atasnya
+    .navInduk:hover > .firstDD:not(.showfirstDD) {
+      display: none;
+    }
+    .firstDD.showfirstDD {
+      display: block;
+    }
+  }
+}
+
+// dari ukuran laptop kecil ke bawah: rapatkan jarak supaya menu tidak bertumpuk
+@include media-breakpoint-between(lg, xl) {
+  .horizontalNav .nav-link {
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 0.85rem;
+  }
+}
+
+// laci (layar kecil)
+@include media-breakpoint-down(lg) {
+  .horizontalNav {
+    width: min(86vw, #{$sidebarWidth});
+    margin-left: calc(-1 * min(86vw, #{$sidebarWidth}));
+    border-bottom: 0;
+    box-shadow: 0 0 32px rgba(16, 24, 40, 0.28);
+    padding: 8px 8px calc(24px + env(safe-area-inset-bottom, 0px));
+    // laci menempel penuh di tinggi layar dan bisa digulir ke bawah (sebelumnya mulai di bawah header sehingga bagian bawah menu terpotong)
+    top: 0;
+    bottom: 0;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+
+    &.showSidebar {
+      margin-left: 0;
+    }
+
+    .nav {
+      flex-direction: column;
+      align-items: stretch;
+      flex-wrap: nowrap;
+      gap: 2px;
+    }
+
+    .nav-link {
+      min-height: 46px; // sasaran sentuh yang nyaman
+      padding: 12px 14px;
+      font-size: 0.95rem;
+    }
+
+    .activeLink > .nav-link,
+    .activeParent > .nav-link {
+      background: rgba(16, 24, 40, 0.08);
+    }
+
+    .firstDD {
+      margin: 2px 0 6px 16px;
+      padding: 0 0 0 8px;
+      border-left: 2px solid rgba(16, 24, 40, 0.1);
+      box-shadow: none;
+      background: transparent !important;
+
+      .nav-link {
+        min-height: 42px;
+        padding: 10px 12px;
+      }
+    }
+
+    .navCaption {
+      padding: 0 14px;
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      opacity: 0.7;
+    }
+  }
+}
+
+// mode gelap
+[data-theme='dark'] .horizontalNav,
+.dark-layout .horizontalNav {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+
+  .firstDD .nav-link:hover,
+  .firstDD .activeLink > .nav-link {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .horizontalNav .nav-link,
+  .horizontalNav .navPanah {
+    transition: none;
+  }
+}

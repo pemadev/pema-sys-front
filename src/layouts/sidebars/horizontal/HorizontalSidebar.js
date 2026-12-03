@@ -8,6 +8,7 @@ import NavSubItem from './NavSubItem';
 import NavSingleItem from './NavSingleItem';
 import useAuth from '../../../hooks/useAuth';
 import useAxios from '../../../hooks/useAxios';
+import useBadgeMenu from '../../../hooks/useBadgeMenu';
 
 const HorizontalSidebar = () => {
   const { auth } = useAuth();
@@ -18,6 +19,9 @@ const HorizontalSidebar = () => {
   const isMobileSidebar = useSelector((state) => state.customizer.isMobileSidebar);
   const [sidebarData, setSidebarData] = useState();
   const api = useAxios();
+  // angka di menu SPPD dan ADM (jumlah item yang menunggu tindakan pada tab masing-masing)
+  const badgeMenu = useBadgeMenu();
+  const angkaMenu = (href) => (href === '/sppd' ? badgeMenu.sppd : href === '/adm' ? badgeMenu.adm : 0);
   // menu Atur Renbis hanya untuk PUK divisi Keuangan; server yang menentukan
   const [aksesRenbis, setAksesRenbis] = useState(false);
 
@@ -78,8 +82,8 @@ const HorizontalSidebar = () => {
                 className={location.pathname === navi.href ? 'activeLink' : ''}
                 to={navi.href}
                 title={navi.title}
-                suffix={navi.suffix}
-                suffixColor={navi.suffixColor}
+                suffix={angkaMenu(navi.href) > 99 ? '99+' : angkaMenu(navi.href) > 0 ? angkaMenu(navi.href) : navi.suffix}
+                suffixColor={angkaMenu(navi.href) > 0 ? 'bg-danger' : navi.suffixColor}
                 icon={navi.icon}
               />
             ) : (

@@ -3,13 +3,20 @@
 // file tersimpan langsung dipakai tanpa membuat ulang PDF di browser.
 const SILENT_REASONS = ['step_not_approved', 'no_signature'];
 
-// opsi.namaFile: unduh langsung sebagai file dengan nama itu (tanpa membuka tab); opsi.selesai: dipanggil setelah selesai atau gagal
+// opsi.namaFile: unduh langsung sebagai file dengan nama itu (tanpa membuka tab); opsi.selesai: dipanggil setelah selesai atau gagal;
+// opsi.ambil: fungsi yang menerima PDF (base64) tanpa membuka tab, dipakai untuk menggabungkan beberapa dokumen menjadi satu cetakan
 const openSignedPdf = (api, pdfMake, docDefinition, sppdId, type, kind = '', opsi = {}) => {
   const unduh = !!opsi.namaFile;
-  const win = unduh ? null : window.open('', '_blank');
+  const ambil = typeof opsi.ambil === 'function';
+  const win = unduh || ambil ? null : window.open('', '_blank');
   const url = `dapi/sppd/pengajuan/sign-pdf/${sppdId}`;
 
   const show = (base64) => {
+    if (ambil) {
+      opsi.ambil(base64);
+
+      return;
+    }
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const blobUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     if (unduh) {
@@ -34,7 +41,7 @@ const openSignedPdf = (api, pdfMake, docDefinition, sppdId, type, kind = '', ops
     const message = e?.response?.data?.message || e?.message || 'Terjadi kesalahan';
     // eslint-disable-next-line no-console
     console.warn(`PDF tidak ditandatangani (${status || 'jaringan'}): ${message}`);
-    if (!SILENT_REASONS.includes(reason)) {
+    if (!SILENT_REASONS.includes(reason) && !ambil) {
       // eslint-disable-next-line no-alert
       window.alert(`PDF dibuka tanpa tanda tangan digital: ${message} [${reason || status || 'jaringan'}]`);
     }

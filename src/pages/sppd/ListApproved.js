@@ -1,15 +1,21 @@
 import React, { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import DataTable from 'react-data-table-component';
-import { Badge, Button, Input } from 'reactstrap';
+import { Input } from 'reactstrap';
 import { alert } from '../../components/atoms/Toast';
 import PilihTahun from '../../components/atoms/PilihTahun';
 import TombolExcel from '../../components/atoms/TombolExcel';
 import { daftarTahun, formatTanggal, saringTahun, tahunBerjalan } from '../../utils/tahun';
-import { lebarKolomTombol } from '../../utils/lebarTombol';
-import { pasKolom } from '../../utils/lebarKolom';
+import { pasKolomRapat } from '../../utils/lebarKolom';
 import { setelanTabel } from '../../utils/setelanTabel';
+import AksiBaris from './AksiBaris';
+import labelJenis from './labelLangkah';
+import { barisStatus, NADA } from './ListPengajuan';
 import './style.scss';
+import './PanelEkstend.css';
+
+// kolom selebar isinya (tanpa melar mengisi ruang kosong); hanya kolom teks panjang yang menampung sisa ruang, sama dengan tabel pengajuan
+const KOLOM_LUWES = ['Pelaksana', 'Tujuan SPPD'];
 
 const ListApproved = ({
   approved,
@@ -22,7 +28,6 @@ const ListApproved = ({
 }) => {
   const [search, setSearch] = React.useState('');
   const [listP, setListP] = React.useState([]);
-  const [hCol, setHCol] = React.useState(false);
   // filter tahun (kanan atas): tahun berjalan, tahun lain, atau semua
   const [tahun, setTahun] = React.useState(tahunBerjalan());
   const kolomTanggal = ['approved_at', 'created_at'];
@@ -30,9 +35,6 @@ const ListApproved = ({
 
   useEffect(() => {
     setListP(saringTahun(approved, tahun, kolomTanggal));
-    if (value === '3') {
-      setHCol(true);
-    }
   }, [approved, value, tahun]);
 
   useEffect(() => {
@@ -43,108 +45,101 @@ const ListApproved = ({
     console.log(search);
   }, [search, tahun]);
 
-  // label tombol aksi (harus sama dengan yang dirender di kolom Actions) untuk mengukur lebar kolom
-  // realisasi sudah diverifikasi: tombol Realisasi tidak ditampilkan lagi
+  // realisasi sudah diverifikasi: aksi Realisasi tidak ditampilkan lagi
   const bisaRealisasi = (row) => value === '1' && row.realisasi_status !== 'verified';
-  const labelsAksi = (row) => ['Detail', 'Approval', 'Logs', 'Docs', ...(bisaRealisasi(row) ? ['Realisasi'] : [])];
+  // semua aksi baris masuk ke satu menu Action
+  const aksiBaris = (row) => {
+    const a = [
+      { label: 'Detail', ikon: 'info', warna: 'dark', jalan: () => toggleDetail(row) },
+      { label: 'Approval', ikon: 'verified', warna: 'success', jalan: () => toggleApproval(row) },
+      { label: 'Logs', ikon: 'history', warna: 'primary', jalan: () => toggleLog(row) },
+      { label: 'Docs', ikon: 'description', warna: 'warning', jalan: () => toggleDoc(row) },
+    ];
+    if (bisaRealisasi(row)) {
+      a.push({
+        label: row.realisasi_status ? 'Edit Realisasi' : 'Realisasi',
+        ikon: row.realisasi_status ? 'edit_note' : 'assignment_turned_in',
+        warna: 'warning',
+        jalan: () => (row.current_status === 'signed' ? toggleRe(row) : alert('error', 'Realisasi hanya bisa dilakukan pada status approved')),
+      });
+    }
+
+    return a;
+  };
   const columns = [
     {
       name: 'Actions',
-      width: lebarKolomTombol(approved, labelsAksi),
-      selector: (row) => (
-        <>
-          <Button
-            size="sm"
-            className="me-2"
-            outline
-            color="dark"
-            tag="input"
-            type="reset"
-            value="Detail"
-            onClick={() => toggleDetail(row)}
-          />
-
-          <Button
-            className="me-2"
-            size="sm"
-            outline
-            color="success"
-            tag="input"
-            type="reset"
-            value="Approval"
-            onClick={() => toggleApproval(row)}
-          />
-          <Button
-            className="me-2"
-            size="sm"
-            outline
-            color="primary"
-            tag="input"
-            type="reset"
-            value="Logs"
-            onClick={() => toggleLog(row)}
-          />
-          <Button
-            className="me-2"
-            size="sm"
-            outline
-            color="warning"
-            tag="input"
-            type="reset"
-            value="Docs"
-            onClick={() => toggleDoc(row)}
-          />
-
-          
-          {bisaRealisasi(row) ? (
-            <Button
-              className="me-2"
-              size="sm"
-              outline
-              color="warning"
-              tag="input"
-              type="reset"
-              value={row.realisasi_status ? 'Edit Realisasi' : 'Realisasi'}
-              onClick={() => {
-                if (row.current_status === 'signed') {
-                  toggleRe(row);
-                } else {
-                  alert('error', 'Realisasi hanya bisa dilakukan pada status approved');
-                }
-              }}
-            />
-          ) : (
-            ''
-          )}
-        </>
-      ),
+      width: '130px',
+      selector: (row) => <AksiBaris aksi={aksiBaris(row)} semuaDiMenu />,
     },
     {
       name: 'Nomor ST',
-      selector: (row) => row.nomor_sppd,
-    },
-    {
-      name: 'Nama',
-      selector: (row) => row.nama,
-    },
-    {
-      name: 'Jabatan',
-      selector: (row) => row.jabatan,
-    },
-
-    {
-      name: 'Disetujui pada',
-      selector: (row) =>
-        formatTanggal(row.approved_at || row.created_at, 'M/D/YYYY h:mm:ss A'),
-    },
-    {
-      name: 'Jenis Persetujuan',
+      ukur: (row) => `${row.nomor_sppd || ''}
+${barisStatus(row).map(([n, v]) => `${n}: ${v}`).join(String.fromCharCode(10))}`,
       selector: (row) => (
-        <Badge color="success" style={{ width: '100px' }}>
-          {row.type}
-        </Badge>
+        <div className="sel-tumpuk">
+          <span className="sel-utama">{row.nomor_sppd}</span>
+          <span className="sel-status">
+            {barisStatus(row).map(([nama, nilai, nada]) => (
+              <span className="sel-st-baris" key={nama}>
+                <span className="sel-st-nama">{nama}</span>
+                <span className={`sel-st-nilai ${NADA[nada]}`}>{nilai}</span>
+              </span>
+            ))}
+          </span>
+        </div>
       ),
-      omit: !hCol,
+    },
+    {
+      name: 'Pelaksana',
+      ukur: (row) => `${row.nama || ''}
+${row.jabatan || ''}`,
+      selector: (row) => (
+        <div className="sel-tumpuk">
+          <span className="sel-utama">{row.nama}</span>
+          <span className="sel-kecil">{row.jabatan}</span>
+        </div>
+      ),
+    },
+    {
+      name: 'Tujuan SPPD',
+      ukur: (row) => (row.tujuan_daftar || []).map((t) => `${t.nama}${String.fromCharCode(10)}00 Mmm 0000 00:00 - 00 Mmm 0000 00:00`).join(String.fromCharCode(10)),
+      selector: (row) =>
+        (row.tujuan_daftar || []).length ? (
+          <div className="sel-tumpuk">
+            {row.tujuan_daftar.map((t) => (
+              <div className="sel-tujuan" key={`${t.nama}-${t.berangkat}`}>
+                <span className="sel-utama">{t.nama}</span>
+                <span className="sel-kecil">
+                  {formatTanggal(t.berangkat, 'DD MMM YYYY HH:mm')} - {formatTanggal(t.tiba, 'DD MMM YYYY HH:mm')}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          '-'
+        ),
+    },
+    {
+      name: 'Diajukan oleh',
+      ukur: (row) => `${row.first_name || ''}
+${formatTanggal(row.created_at, 'DD MMM YYYY HH:mm')}`,
+      selector: (row) => (
+        <div className="sel-tumpuk">
+          <span className="sel-utama">{row.first_name}</span>
+          <span className="sel-kecil">{formatTanggal(row.created_at, 'DD MMM YYYY HH:mm')}</span>
+        </div>
+      ),
+    },
+    {
+      name: 'Persetujuan',
+      ukur: (row) => `${labelJenis(row.type)}${String.fromCharCode(10)}${formatTanggal(row.approved_at || row.created_at, 'DD MMM YYYY HH:mm')}`,
+      selector: (row) => (
+        <div className="sel-tumpuk">
+          <span className="sel-utama">{labelJenis(row.type)}</span>
+          <span className="sel-kecil">{formatTanggal(row.approved_at || row.created_at, 'DD MMM YYYY HH:mm')}</span>
+        </div>
+      ),
     },
   ];
 
@@ -152,7 +147,7 @@ const ListApproved = ({
     <>
       <DataTable
         keyField="id_unique"
-        columns={pasKolom(columns, listP)}
+        columns={pasKolomRapat(columns, listP, KOLOM_LUWES)}
         data={listP}
         {...setelanTabel}
         pointerOnHover={false}

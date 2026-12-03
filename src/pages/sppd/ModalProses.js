@@ -433,6 +433,7 @@ const ModalProses = ({
   ringkasan,
   memuatRingkasan,
   onUnduhHitungan,
+  onUnduhRincian,
   menyiapkanUnduh,
   onTerminAktual,
   buktiPilihan,
@@ -669,6 +670,17 @@ const ModalProses = ({
                 <TerminBukti ringkasan={ringkasan} pilihan={buktiPilihan} onPilih={onPilihBukti} baseUrl={baseUrl} onUnduh={onUnduhHitungan} menyiapkan={menyiapkanUnduh} onAktual={onTerminAktual} />
               </>
             ) : (
+              <>
+                <div className="lp-bagian">
+                  <p className="lp-label">Dokumen rincian biaya perjalanan dinas</p>
+                  <p className="lp-pct" style={{ marginBottom: 8 }}>
+                    Daftar rincian biaya aktual beserta rekap pembayaran (uang muka, vendor, admin, pelaksana), format Excel sesuai formulir keuangan.
+                  </p>
+                  <button type="button" className="lp-unduh" onClick={() => onUnduhRincian()} disabled={!!menyiapkanUnduh}>
+                    <MaterialIcon icon={menyiapkanUnduh === 'rincian' ? 'hourglass_top' : 'download'} />
+                    {menyiapkanUnduh === 'rincian' ? 'Menyiapkan dokumen...' : 'Unduh Excel (DRBPD dan Rincian)'}
+                  </button>
+                </div>
               <div className="lp-bagian">
                 <p className="lp-label">Bukti bayar</p>
                 <label className={`lp-berkas${docName ? ' ada' : ''}`} htmlFor="lp-doc">
@@ -677,6 +689,7 @@ const ModalProses = ({
                   <input id="lp-doc" type="file" accept="application/pdf" onChange={(e) => onDoc(e.target.files[0])} />
                 </label>
               </div>
+              </>
             )}
           </>
         )}
@@ -744,12 +757,13 @@ ModalProses.propTypes = {
   ringkasan: ringkasanShape,
   memuatRingkasan: PropTypes.bool,
   onUnduhHitungan: PropTypes.func,
+  onUnduhRincian: PropTypes.func,
   menyiapkanUnduh: PropTypes.string,
   onTerminAktual: PropTypes.func,
   buktiPilihan: PropTypes.objectOf(PropTypes.shape({ fileName: PropTypes.string })),
   onPilihBukti: PropTypes.func,
   jumlahBukti: PropTypes.number,
 };
-ModalProses.defaultProps = { sppd: null, tujuan: [], sumber: '', tikets: [], docName: '', mode: 'proses', baseUrl: '', ringkasan: null, memuatRingkasan: false, onUnduhHitungan: () => {}, menyiapkanUnduh: '', onTerminAktual: null, buktiPilihan: {}, onPilihBukti: () => {}, jumlahBukti: 0 };
+ModalProses.defaultProps = { sppd: null, tujuan: [], sumber: '', tikets: [], docName: '', mode: 'proses', baseUrl: '', ringkasan: null, memuatRingkasan: false, onUnduhHitungan: () => {}, onUnduhRincian: () => {}, menyiapkanUnduh: '', onTerminAktual: null, buktiPilihan: {}, onPilihBukti: () => {}, jumlahBukti: 0 };
 
 export default ModalProses;

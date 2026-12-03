@@ -207,6 +207,7 @@ const SidebarData = [
       { title: 'Alur Approval', href: '/setting/alur', icon: <MaterialIcon icon="account_tree" />, allowedRoles: ['SuperAdmin'] },
       { title: 'Biaya & Ketetapan SPPD', href: '/setting/biaya', icon: <MaterialIcon icon="payments" />, allowedRoles: ['SuperAdmin'] },
       { title: 'Lokasi User', href: '/setting/lokasi', icon: <MaterialIcon icon="public" />, allowedRoles: ['SuperAdmin'] },
+      { title: 'Sleding (Agen AI)', href: '/setting/agen-ai', icon: <MaterialIcon icon="smart_toy" />, allowedRoles: ['SuperAdmin'] },
     ],
   },
 

@@ -79,3 +79,13 @@ export const pasKolom = (columns, rows) => {
 };
 
 export default pasKolom;
+
+// Untuk tabel yang tidak boleh memotong isi dan tidak boleh menyisakan ruang kosong: lebar selebar isi terpanjang (ditambah cadangan
+// untuk huruf tebal dan jarak), isi yang lebih panjang membungkus (tidak dipotong), dan hanya kolom di `luwes` yang menampung sisa ruang.
+export const pasKolomRapat = (columns, rows, luwes = []) =>
+  pasKolom(columns, rows).map((k) => {
+    if (k.width || k.omit || typeof k.selector !== 'function') return k;
+    const dasar = parseInt(k.minWidth, 10) || MIN_KOLOM;
+
+    return { ...k, minWidth: `${Math.ceil(dasar * 1.08) + 8}px`, wrap: true, allowOverflow: false, grow: luwes.includes(k.name) ? 1 : 0 };
+  });

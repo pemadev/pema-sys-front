@@ -15,6 +15,8 @@ import Loader from '../../layouts/loader/Loader';
 import rupiah from '../../utils/rupiah';
 import useAxios from '../../hooks/useAxios';
 import { bacaBukti } from './bacaBukti';
+import { DOK_RILL, pdfRillBase64 } from './pernyataanRill';
+import { unduhTemplateRillDocx } from './pernyataanRillDocx';
 import './ModalRealisasi.css';
 
 // komponen biaya per tujuan, urut seperti tampil di form. Tiap komponen berisi beberapa baris (keterangan, jumlah, bukti); totalnya dijumlahkan otomatis.
@@ -25,10 +27,12 @@ const KOMPONEN = [
   { jenis: 't_umum', kolom: 'rill_t_umum', judul: 'Transport umum', ikon: 'directions_bus', tambah: 'Tambah nota', saran: [], contoh: 'mis. Kereta / bus' },
   { jenis: 'bbm', kolom: 'rill_bbm', judul: 'BBM', ikon: 'local_gas_station', tambah: 'Tambah bill', saran: [], contoh: 'mis. BBM perjalanan darat' },
 ];
-// komponen yang bisa tidak ada pada pengajuan: BBM (tanpa uang BBM) dan tiket (tanpa tiket); dari awal 0 tanpa baris
+// komponen yang bisa tidak ada pada pengajuan: BBM (tanpa uang BBM), tiket (tanpa tiket), dan transport lokal (vendor atau kendaraan kantor); dari awal 0 tanpa baris
 const TANPA = {
   bbm: { ada: (t) => Number(t.bbm) > 0, ket: 'Pengajuan tanpa BBM' },
   tiket: { ada: (t) => Number(t.perlu_tiket) !== 0, ket: 'Pengajuan tanpa tiket' },
+  // admin memilih vendor atau kendaraan kantor pada pengajuan: transportasi lokal tidak dihitung di realisasi, walau ada bukti
+  t_lokal: { ada: (t) => !['vendor', 'kantor'].includes(t.transport_lokal), ket: 'Transportasi lokal memakai vendor atau kendaraan kantor, tidak dihitung' },
 };
 const urlBerkas = (path) => `${(process.env.REACT_APP_BASEURL || '').replace(/\/+$/, '')}/sppd/${path}`;
 const MAKS_BUKTI = 100 * 1024 * 1024;
@@ -57,6 +61,20 @@ const bukaBerkas = (berkas) => {
   for (let n = 0; n < biner.length; n += 1) larik[n] = biner.charCodeAt(n);
   window.open(URL.createObjectURL(new Blob([larik], { type: jenis })), '_blank', 'noopener');
 };
+
+// satu dokumen pendukung: judul, label wajib/opsional, keterangan, lalu kotak berkas
+const BerkasDok = ({ judul, wajib, ket, children }) => (
+  <div className="rl-dok">
+    <div className="rl-dok-kepala">
+      <span className="rl-dok-judul">{judul}</span>
+      <span className={`rl-dok-tag${wajib ? ' wajib' : ''}`}>{wajib ? 'Wajib' : 'Opsional'}</span>
+    </div>
+    <p className="rl-dok-ket">{ket}</p>
+    {children}
+  </div>
+);
+BerkasDok.propTypes = { judul: PropTypes.string.isRequired, wajib: PropTypes.bool, ket: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
+BerkasDok.defaultProps = { wajib: false };
 
 const adaBerkas = (f) => !!(f && (f.bukti || f.lama));
 
@@ -117,6 +135,10 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
   const [idSppd, setIdSppd] = useState();
   const [loading, setLoading] = useState(false);
   const [doc, setDoc] = useState('');
+  const [pernyataan, setPernyataan] = useState(null); // surat pernyataan rill (satu berkas per SPPD)
+  const [rillMode, setRillMode] = useState('manual'); // 'digital' (tanda tangan masuk langkah approval) atau 'manual' (template, unggah sendiri)
+  const [infoRill, setInfoRill] = useState(null); // penanda tangan (pengguna) dan pelaksana SPPD
+  const [emailRill, setEmailRill] = useState(''); // email pelaksana bukan karyawan
   const [docName, setDocName] = useState();
   const [docLama, setDocLama] = useState(null); // laporan yang sudah tersimpan (mode edit)
   const [sudahAda, setSudahAda] = useState(false);
@@ -147,6 +169,14 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
         setDetailSppd(data);
         setSudahAda(!!data?.realisasi);
         setDocLama(data?.realisasi?.doc_file || null);
+        // surat pernyataan rill disimpan sebagai berkas rincian pada tujuan pertama
+        setPernyataan(berkasBaru((data?.realisasi_biaya || []).map((x) => x.rincian?.pernyataan?.[0]?.bukti).find(Boolean) || null));
+        setRillMode('manual');
+        setEmailRill('');
+        api
+          .get(`dapi/sppd/pengajuan/${sppdDetail?.id}/pernyataan-rill/penanda-tangan`)
+          .then((r) => setInfoRill(r.data.data))
+          .catch(() => setInfoRill(null));
         setSlotWaktu(data?.master_times || []);
         setDoc('');
         setDocName('');
@@ -160,6 +190,12 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
           const umum = (data?.proses_tiket || []).filter((x) => String(x.id_tujuan) === String(t.id) && x.file);
           t.rincian = {};
           KOMPONEN.forEach((kmp) => {
+            // vendor atau kendaraan kantor: transportasi lokal tidak dihitung, termasuk isian lama pada realisasi yang dibuka kembali
+            if (kmp.jenis === 't_lokal' && !TANPA.t_lokal.ada(t)) {
+              t.rincian[kmp.jenis] = [];
+
+              return;
+            }
             const simpan = rb?.rincian?.[kmp.jenis] || [];
             if (simpan.length > 0) {
               t.rincian[kmp.jenis] = simpan.map((x, n) => {
@@ -188,6 +224,8 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
               t.rincian[kmp.jenis] = TANPA[kmp.jenis] && !TANPA[kmp.jenis].ada(t) ? [] : [baru(kmp.jenis)];
             }
           });
+          // pengesahan pejabat yang dikunjungi (opsional, satu berkas per tujuan)
+          t.pengesahan = berkasBaru((rb?.rincian?.pengesahan || [])[0]?.bukti || null);
           // tiket yang sudah diupload divisi umum: tidak diunggah lagi di sini; barisnya terisi dari data divisi umum (keterangan dan harga), tetap bisa diedit
           if (umum.length > 0 && !(rb?.rincian?.tiket || []).length) {
             t.rincian.tiket = umum.map((x) => ({
@@ -325,6 +363,74 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
     return null;
   };
 
+  const pilihPengesahan = (i, file) => {
+    if (!file) return;
+    if (!JENIS_BUKTI.includes(file.type)) {
+      alert('error', 'Pengesahan harus berupa JPG, PNG, atau PDF');
+      return;
+    }
+    if (file.size > MAKS_BUKTI) {
+      alert('error', 'Ukuran berkas maksimal 100 MB');
+      return;
+    }
+    getBase64(file).then((hasil) =>
+      setTujuan((lama) => lama.map((item, index) => (index === i ? { ...item, pengesahan: { ...item.pengesahan, bukti: hasil, lama: null, nama: file.name, membaca: false } } : item))),
+    );
+  };
+
+  // ---- surat pernyataan rill: daftar rincian pengeluaran riil (template manual atau dokumen digital)
+  const tanggalSppd = (detailSppd?.approval || []).find((a) => a.type === 'sign')?.updated_at || detailSppd?.created_at;
+  const barisRill = () => {
+    // status "Ada" mengikuti berkas yang diunggah (sama dengan cek dokumen di backend), bukan sekadar angkanya
+    const adaBukti = (jenis) => tujuan.some((t) => (t.rincian?.[jenis] || []).some((b) => (b.files || []).some(adaBerkas)));
+    const adaBoarding = tujuan.some((t) => (t.rincian?.tiket || []).some((b) => adaBerkas(b.boarding)));
+    const ada = [
+      totalSemua > 0,
+      tujuan.some((t) => t.file_undangan && t.file_undangan !== '-'),
+      true,
+      tujuan.length > 0 && tujuan.every((t) => adaBerkas(t.pengesahan)),
+      adaBukti('tiket') || adaBoarding || adaBukti('bbm') || (detailSppd?.proses_tiket || []).some((x) => x.file),
+      adaBukti('hotel'),
+      !!(doc || docLama),
+      (detailSppd?.ekstend || []).some((x) => x.status_approval !== 'dibatalkan'),
+      tujuan.some((t) => t.tigapuluh),
+      true,
+    ];
+
+    // hotel yang diklaim 30% (tanpa kuitansi hotel): dicatat di kolom keterangan baris Kuitansi Hotel, lengkap dengan jumlah malam
+    const malamHotel30 = tujuan.reduce((a, t) => {
+      if (!t.tigapuluh) return a;
+      const rentang = t.tigapuluh.rentang?.length ? t.tigapuluh.rentang : [{ mulai: t.tigapuluh.mulai, selesai: t.tigapuluh.selesai }];
+
+      return a + rentang.reduce((b, g) => b + Math.max(0, dayjs(g.selesai).diff(dayjs(g.mulai), 'day') || 0), 0);
+    }, 0);
+    const ketHotel = tujuan.some((t) => t.tigapuluh) ? `Hotel 30%${malamHotel30 > 0 ? ` (${malamHotel30} malam)` : ''}` : '';
+
+    return DOK_RILL.map((nama, i) => ({ nama, ada: ada[i], keterangan: i === 5 ? ketHotel : '' }));
+  };
+  const dataRill = () => ({
+    nip: detailSppd?.employe_id,
+    nomorSppd: (detailSppd?.nomor_sppd || '').replaceAll('ST', 'SPPD'),
+    tanggalSppd,
+    baris: barisRill(),
+    pembuat: { nama: infoRill?.nama || detailSppd?.first_name, jabatan: infoRill?.jabatan },
+    pelaksana: { nama: detailSppd?.nama, jabatan: detailSppd?.jabatan },
+  });
+  const rillDigitalAktif = rillMode === 'digital' && !!infoRill?.boleh;
+
+  const pilihPernyataan = (file) => {
+    if (!file) return;
+    if (!JENIS_BUKTI.includes(file.type)) {
+      alert('error', 'Surat pernyataan rill harus berupa JPG, PNG, atau PDF');
+      return;
+    }
+    if (file.size > MAKS_BUKTI) {
+      alert('error', 'Ukuran berkas maksimal 100 MB');
+      return;
+    }
+    getBase64(file).then((hasil) => setPernyataan((lama) => ({ ...lama, bukti: hasil, lama: null, nama: file.name, membaca: false })));
+  };
+
   const pilihDoc = (file) => {
     if (!file) return;
     if (file.type !== 'application/pdf') {
@@ -346,12 +452,39 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
         return;
       }
     }
+    const tanpaPengesahan = tujuan.find((t) => !adaBerkas(t.pengesahan));
+    if (tanpaPengesahan) {
+      alert('error', `Pengesahan pejabat yang dikunjungi wajib diunggah (tujuan "${tanpaPengesahan.detail_tujuan}")`);
+      return;
+    }
+    if (rillMode === 'digital' && !infoRill?.boleh) {
+      alert('error', 'Anda tidak dapat menandatangani surat pernyataan rill secara digital untuk SPPD ini. Gunakan upload manual.');
+      return;
+    }
+    if (!rillDigitalAktif && !adaBerkas(pernyataan)) {
+      alert('error', 'Surat pernyataan rill wajib diunggah');
+      return;
+    }
+    if (rillDigitalAktif && infoRill?.pelaksana_tamu && !/^\S+@\S+\.\S+$/.test(emailRill.trim())) {
+      alert('error', 'Isi email pelaksana yang valid, tautan tanda tangan dikirim ke email itu.');
+      return;
+    }
     if (doc === '' && !docLama) {
       alert('error', 'Unggah laporan dan dokumen pendukung terlebih dahulu !');
       return;
     }
     setLoading(true);
-    const dikirim = tujuan.map((t) => {
+    let rillB64 = null;
+    if (rillDigitalAktif) {
+      try {
+        rillB64 = await pdfRillBase64(dataRill());
+      } catch (e) {
+        alert('error', 'Dokumen surat pernyataan rill gagal dibuat. Coba lagi.');
+        setLoading(false);
+        return;
+      }
+    }
+    const dikirim = tujuan.map((t, idxTujuan) => {
       const tiket = barisTiketAktif(t);
 
       return {
@@ -365,6 +498,16 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
           tiket: tiket.map((b) => ({ keterangan: b.keterangan, jumlah: Number(b.jumlah) || 0, ...kirimBerkas(b.files.filter(adaBerkas)[0]) })),
           etiket: tiket.flatMap((b, idx) => b.files.filter(adaBerkas).slice(1).map((f) => ({ baris: idx + 1, keterangan: b.keterangan, ...kirimBerkas(f) }))),
           boarding: tiket.map((b, idx) => ({ baris: idx + 1, keterangan: b.keterangan, ...kirimBerkas(b.boarding) })),
+          pengesahan: adaBerkas(t.pengesahan) ? [{ keterangan: '', jumlah: 0, ...kirimBerkas(t.pengesahan) }] : [],
+          // surat pernyataan rill berlaku untuk seluruh SPPD: dikirim sekali, pada tujuan pertama
+          pernyataan:
+            idxTujuan !== 0
+              ? []
+              : rillB64
+              ? [{ keterangan: '', jumlah: 0, bukti: `data:application/pdf;base64,${rillB64}`, bukti_lama: null }]
+              : adaBerkas(pernyataan)
+              ? [{ keterangan: '', jumlah: 0, ...kirimBerkas(pernyataan) }]
+              : [],
           ...Object.fromEntries(
             KOMPONEN.filter((kmp) => kmp.jenis !== 'tiket').map((kmp) => [
               kmp.jenis,
@@ -375,10 +518,17 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
       };
     });
     await api
-      .post(`dapi/sppd/pengajuan/realisasi`, { doc_file: doc, tujuan_realisasi: dikirim, id_sppd: idSppd })
+      .post(`dapi/sppd/pengajuan/realisasi`, {
+        doc_file: doc,
+        tujuan_realisasi: dikirim,
+        id_sppd: idSppd,
+        ...(rillDigitalAktif ? { rill_digital: true, ...(infoRill?.pelaksana_tamu ? { email_rill: emailRill.trim() } : {}) } : {}),
+      })
       .then((res) => {
         if (res.data.success) {
-          alert('success', sudahAda ? 'Realisasi SPPD berhasil diperbarui' : 'Realisasi SPPD Berhasil');
+          const awal = sudahAda ? 'Realisasi SPPD berhasil diperbarui' : 'Realisasi SPPD Berhasil';
+          const pesanRill = res.data.data?.rill_pesan;
+          alert('success', rillDigitalAktif ? `${awal}. Approval realisasi menunggu tanda tangan pelaksana SPPD.${pesanRill ? ` ${pesanRill}` : ''}` : awal);
           toggleRe();
           setDoc('');
           setDocName('');
@@ -389,6 +539,50 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
         alert('error', `${err.response?.data?.message || err.message}`);
         setLoading(false);
       });
+  };
+
+  // hotel dibayar paling banyak rate hotel x malam (malam dari tanggal berangkat dan tiba riil); bila lebih, tampilkan yang diinput dan yang tercover
+  const batasHotel = (t) => {
+    const wb = dayjs(t.rill_wb);
+    const wt = dayjs(t.rill_wt);
+    const rate = Number(t.rate_hotel) || 0;
+    if (t.tigapuluh || !(rate > 0) || !wb.isValid() || !wt.isValid()) return null;
+    const malam = Math.max(0, wt.startOf('day').diff(wb.startOf('day'), 'day'));
+
+    return { rate, malam, batas: rate * malam };
+  };
+  const infoHotel = (t) => {
+    const b = batasHotel(t);
+    const input = subtotal(t, 'hotel');
+    if (!b || input <= b.batas) return null;
+
+    return (
+      <div className="rl-info-hotel" role="status">
+        <MaterialIcon icon="info" />
+        <span>
+          Hotel melebihi batas. Diinput <b>{rupiah(input)}</b>, yang tercover <b>{rupiah(b.batas)}</b> (rate {rupiah(b.rate)} × {b.malam} malam); selisih {rupiah(input - b.batas)} tidak dibayarkan.
+        </span>
+      </div>
+    );
+  };
+
+  // transport lokal dibayar paling banyak rate x hari riil x porsi (rumus sama dengan uang muka); bila lebih, tampilkan yang diinput dan yang tercover
+  const infoTransportLokal = (t) => {
+    const rate = Number(t.rate_tr) || 0;
+    const harian = hitungHarian(t);
+    const input = subtotal(t, 't_lokal');
+    if (!(rate > 0) || harian.galat) return null;
+    const batas = rate * harian.hari * ((Number(t.p_tl) || 0) / 100);
+    if (input <= batas) return null;
+
+    return (
+      <div className="rl-info-hotel" role="status">
+        <MaterialIcon icon="info" />
+        <span>
+          Transport lokal melebihi batas. Diinput <b>{rupiah(input)}</b>, yang tercover <b>{rupiah(batas)}</b> (rate {rupiah(rate)} × {String(Number(harian.hari.toFixed(2))).replace('.', ',')} hari); selisih {rupiah(input - batas)} tidak dibayarkan.
+        </span>
+      </div>
+    );
   };
 
   // satu komponen biaya: judul kolom, baris rincian (sejajar), tombol tambah, subtotal
@@ -440,6 +634,8 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
           <span className="rl-komponen-total">{rupiah(subtotal(t, kmp.jenis))}</span>
         </div>
 
+        {kmp.jenis === 'hotel' ? infoHotel(t) : null}
+        {kmp.jenis === 't_lokal' ? infoTransportLokal(t) : null}
         {tanpa && daftar.length === 0 ? <div className="rl-tanpa">{TANPA[kmp.jenis].ket}, terisi 0 otomatis.</div> : null}
         {umum.length > 0 ? (
           <div className="rl-info-umum">
@@ -737,23 +933,98 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
               </span>
               <div className="rl-kepala-teks">
                 <h6>Laporan &amp; dokumen pendukung</h6>
-                <p>Laporan perjalanan dinas dan dokumen pendukung lainnya (PDF)</p>
+                <p>Laporan dan dokumen pendukung yang perlu dilampirkan</p>
               </div>
             </header>
             <div className="rl-isi">
-              <div className="rl-rincian laporan">
-                <KotakBerkas
-                  idInput="bukti-laporan"
-                  berkas={doc ? { bukti: doc, nama: docName } : docLama ? { lama: docLama, nama: `Laporan tersimpan (${String(docLama).split('/').pop()})` } : null}
+              <div className="rl-dok-daftar">
+                <BerkasDok judul="Laporan perjalanan dinas" wajib ket="Laporan perjalanan dinas (PDF).">
+                  <KotakBerkas
+                    idInput="bukti-laporan"
+                    berkas={doc ? { bukti: doc, nama: docName } : docLama ? { lama: docLama, nama: `Laporan tersimpan (${String(docLama).split('/').pop()})` } : null}
+                    wajib
+                    terima="application/pdf"
+                    onPilih={pilihDoc}
+                    onHapus={() => {
+                      setDoc('');
+                      setDocName('');
+                      setDocLama(null);
+                    }}
+                  />
+                </BerkasDok>
+                {tujuan.map((t, i) => (
+                  <BerkasDok
+                    key={`pengesahan-${t.id}`}
+                    judul={`Pengesahan pejabat yang dikunjungi${tujuan.length > 1 ? ` - ${t.detail_tujuan}` : ''}`}
+                    wajib
+                    ket="Lembar SPPD yang sudah ditandatangani dan dicap pejabat yang dikunjungi (JPG, PNG, atau PDF)."
+                  >
+                    <KotakBerkas
+                      idInput={`bukti-pengesahan-${i}`}
+                      berkas={t.pengesahan}
+                      wajib
+                      onPilih={(file) => pilihPengesahan(i, file)}
+                      onHapus={() => ubahTujuan(i, { pengesahan: berkasBaru() })}
+                    />
+                  </BerkasDok>
+                ))}
+                <BerkasDok
+                  judul="Surat pernyataan rill"
                   wajib
-                  terima="application/pdf"
-                  onPilih={pilihDoc}
-                  onHapus={() => {
-                    setDoc('');
-                    setDocName('');
-                    setDocLama(null);
-                  }}
-                />
+                  ket="Daftar rincian pengeluaran riil perjalanan dinas. Tandatangani digital (tanpa upload) atau unggah dokumen yang sudah ditandatangani manual."
+                >
+                  <div className="rl-mode" role="tablist" aria-label="Cara menandatangani surat pernyataan rill">
+                    <button type="button" role="tab" aria-selected={rillMode === 'digital'} className={rillMode === 'digital' ? 'aktif' : ''} onClick={() => setRillMode('digital')}>
+                      Tanda tangan digital
+                    </button>
+                    <button type="button" role="tab" aria-selected={rillMode === 'manual'} className={rillMode === 'manual' ? 'aktif' : ''} onClick={() => setRillMode('manual')}>
+                      Upload manual
+                    </button>
+                  </div>
+                  {rillMode === 'digital' ? (
+                    <div className="rl-rill-info">
+                      {infoRill?.boleh ? (
+                        <>
+                          <p>
+                            <MaterialIcon icon="verified" /> Dokumen dibuat otomatis dan <b>langsung ditandatangani digital oleh {infoRill.nama || 'Anda'}</b> (kolom &quot;Dibuat oleh&quot;). Tidak perlu upload.
+                          </p>
+                          {infoRill.adalah_pelaksana ? (
+                            <p className="rl-rill-catatan">Anda juga pelaksana SPPD ini, jadi tanda tangan pelaksana ikut tercatat dan dokumen langsung lengkap.</p>
+                          ) : (
+                            <p className="rl-rill-catatan">
+                              <MaterialIcon icon="info" /> Approval realisasi akan <b>menunggu tanda tangan pelaksana SPPD ({detailSppd?.nama})</b> terlebih dahulu, baru lanjut ke
+                              pemeriksa dokumen.
+                            </p>
+                          )}
+                          {infoRill.pelaksana_tamu ? (
+                            <TextField
+                              size="small"
+                              fullWidth
+                              type="email"
+                              label="Email pelaksana (bukan karyawan)"
+                              value={emailRill}
+                              onChange={(e) => setEmailRill(e.target.value)}
+                              helperText="Tautan tanda tangan dikirim ke email ini, seperti persetujuan hotel 30%."
+                            />
+                          ) : null}
+                        </>
+                      ) : (
+                        <p className="rl-rill-catatan">Tanda tangan digital hanya untuk pengaju, pelaksana, atau AdminSPPD. Gunakan upload manual.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="rl-tambah-kecil"
+                        onClick={() => unduhTemplateRillDocx(dataRill(), 'Template Daftar Rincian Pengeluaran Riil.docx').catch(() => alert('error', 'Template gagal dibuat. Coba lagi.'))}
+                      >
+                        <MaterialIcon icon="download" /> Unduh template Word (bisa diedit), tandatangani, lalu unggah
+                      </button>
+                      <KotakBerkas idInput="bukti-pernyataan" berkas={pernyataan} wajib onPilih={pilihPernyataan} onHapus={() => setPernyataan(berkasBaru())} />
+                    </>
+                  )}
+                </BerkasDok>
               </div>
             </div>
           </section>

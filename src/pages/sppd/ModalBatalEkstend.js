@@ -56,7 +56,7 @@ const ModalBatalEkstend = ({ row, onTutup, onUbah }) => {
     ditolak: { teks: 'Ditolak', kelas: 'tolak' },
   };
 
-  const alasanTidak = (x) => (x.status_approval === 'ditolak' ? 'Sudah ditolak' : x.status_approval === 'disetujui' ? 'Sudah di-approve, tidak bisa dibatalkan' : !x.no_urut ? 'Extend lama yang sudah selesai' : 'Sudah diproses divisi umum/keuangan');
+  const alasanTidak = (x) => (x.alasan_tidak_batal && /Realisasi/.test(x.alasan_tidak_batal) ? 'Realisasi sudah diverifikasi, tidak bisa dibatalkan' : x.status_approval === 'ditolak' ? 'Sudah ditolak' : x.status_approval === 'disetujui' ? 'Sudah di-approve, tidak bisa dibatalkan' : !x.no_urut ? 'Extend lama yang sudah selesai' : 'Sudah diproses divisi umum/keuangan');
 
   return (
     <Modal isOpen={!!row} toggle={onTutup} centered>

@@ -16,7 +16,7 @@ const ringkasUangMuka = (detail) => {
     // dibaca dari persentase komponen (berlaku juga untuk extend yang tidak membawa pilihan hotel/transport)
     const persenKomponen = (kode) => (r.komponen || []).find((k) => k.kode === kode)?.persen;
     if (t.hotel_oleh === 'admin' || t.hotel_oleh === 'tidak' || Number(persenKomponen('hotel')) === 0) dikecualikan.hotel.push(t.hotel_oleh || 'admin');
-    if (t.transport_lokal === 'vendor' || Number(persenKomponen('transport_lokal')) === 0) dikecualikan.transport_lokal.push('vendor');
+    if (t.transport_lokal === 'vendor' || t.transport_lokal === 'kantor' || Number(persenKomponen('transport_lokal')) === 0) dikecualikan.transport_lokal.push(t.transport_lokal === 'kantor' ? 'kantor' : 'vendor');
     malam += Number(r.malam) || 0;
     tiket += Number(r.tiket?.jumlah) || 0;
     total += Number(r.total) || 0;
@@ -43,7 +43,7 @@ const ringkasUangMuka = (detail) => {
       return { ...k, catatan: kecuali || `${malam} malam` };
     }
     if (k.kode === 'transport_lokal') {
-      const kecuali = catatanKecuali('transport_lokal', 'Menggunakan vendor, biaya transportasi lokal tidak termasuk dalam uang muka');
+      const kecuali = catatanKecuali('transport_lokal', dikecualikan.transport_lokal.every((x) => x === 'kantor') ? 'Menggunakan kendaraan kantor, biaya transportasi lokal tidak dihitung' : 'Menggunakan vendor, biaya transportasi lokal tidak termasuk dalam uang muka');
       return kecuali ? { ...k, catatan: kecuali } : k;
     }
     return k;

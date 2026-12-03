@@ -14,12 +14,20 @@ const TIPE = {
   extend: { label: 'Persetujuan penambahan hari', warna: 'success' },
 };
 
+// hanya untuk daftar "langkah yang dihapus lebih dulu", bukan pilihan jenis langkah
+const TIPE_HAPUS_EXTRA = {
+  rill_admin: { label: 'Rill: dibuat oleh' },
+  rill_pelaksana: { label: 'Rill: pelaksana' },
+};
+const LABEL_HAPUS = { ...TIPE, ...TIPE_HAPUS_EXTRA };
+
 const SUMBER = [
   ['posisi', 'Jabatan tertentu'],
   ['id_base', 'Pemegang jenjang (urutan ke-n)'],
   ['puk_divisi', 'PUK divisi tertentu'],
   ['ttd_dokumen', 'Penandatangan SPPD (dari alur dokumen)'],
   ['pemohon_sppd', 'Pegawai SPPD (pemohon)'],
+  ['role_verifdoc', 'Staf pemegang role VerifDoc'],
 ];
 
 const KET = {
@@ -28,7 +36,7 @@ const KET = {
   tambah_hari: 'Dipakai saat pegawai mengajukan penambahan hari SPPD. Langkah lama dihapus, lalu langkah di bawah ditambahkan setelah langkah terakhir dokumen.',
 };
 
-const langkahBaru = () => ({ tipe: 'check_document', sumber: 'posisi', nilai: '', urutan_sumber: 0, lewati_ganda: false, nama_hr: false });
+const langkahBaru = () => ({ tipe: 'check_document', sumber: 'posisi', nilai: '', urutan_sumber: 0, lewati_ganda: false, nama_hr: false, lewati_jika_sama: null, cadangan_sumber: null, cadangan_nilai: null });
 
 const css = `
 .at-kartu{border:1px solid rgba(0,0,0,.1);border-radius:12px;padding:16px 18px;margin-bottom:14px;background:#fff}
@@ -83,6 +91,7 @@ const AlurTambahan = ({ modul, opsi }) => {
     if (l.sumber === 'id_base') return `${opsi.base.find((b) => b.id === l.nilai)?.nama || `Jenjang ${l.nilai}`} ke-${l.urutan_sumber + 1}`;
     if (l.sumber === 'puk_divisi') return `PUK ${opsi.divisi.find((d) => d.id === l.nilai)?.nama || `divisi ${l.nilai}`}`;
     if (l.sumber === 'ttd_dokumen') return 'Penandatangan SPPD';
+    if (l.sumber === 'role_verifdoc') return 'Staf Keuangan (role VerifDoc)';
     return 'Pegawai SPPD (pemohon)';
   };
   // jabatan yang saat ini tidak ada pemegangnya: pengajuan akan gagal sampai ada pemegangnya
@@ -118,7 +127,7 @@ const AlurTambahan = ({ modul, opsi }) => {
         keterangan: edit.keterangan,
         aktif: edit.aktif,
         hapus_tipe: edit.hapus_tipe,
-        langkah: edit.langkah.map((l) => ({ ...l, nilai: num(l.nilai) })),
+        langkah: edit.langkah.map((l) => ({ ...l, nilai: num(l.nilai), cadangan_nilai: num(l.cadangan_nilai) })),
       })
       .then((res) => {
         setAturan(res.data.data[0] || null);
@@ -182,7 +191,7 @@ const AlurTambahan = ({ modul, opsi }) => {
               {aturan.keterangan && <p className="at-ket">{aturan.keterangan}</p>}
               {aturan.hapus_tipe.length > 0 && (
                 <p className="at-ket mt-2">
-                  Langkah yang dihapus lebih dulu: {aturan.hapus_tipe.map((t) => TIPE[t]?.label || t).join(', ')}
+                  Langkah yang dihapus lebih dulu: {aturan.hapus_tipe.map((t) => LABEL_HAPUS[t]?.label || t).join(', ')}
                 </p>
               )}
             </div>
@@ -207,6 +216,7 @@ const AlurTambahan = ({ modul, opsi }) => {
                   <strong>{sumberLabel(l)}</strong>
                   {kosong(l) && <small className="text-danger">jabatan ini sedang kosong: pengajuan akan gagal sampai ada pemegangnya</small>}
                   {l.lewati_ganda && <small>dilewati bila sudah ada di alur</small>}
+                  {l.lewati_jika_sama === 'ganti_pelaksana' && <small>bila pelaksana SPPD orang ini: {jabatan(l.cadangan_nilai)?.nama || `jabatan #${l.cadangan_nilai}`}</small>}
                 </div>
               </React.Fragment>
             ))}
@@ -281,11 +291,11 @@ const AlurTambahan = ({ modul, opsi }) => {
               <FormGroup>
                 <Label>Langkah yang dihapus dari dokumen lebih dulu</Label>
                 <div className="d-flex flex-wrap gap-3">
-                  {Object.keys(TIPE).map((t) => (
+                  {Object.keys(LABEL_HAPUS).map((t) => (
                     <FormGroup check key={t} className="mb-0">
                       <Input type="checkbox" id={`ht-${t}`} checked={edit.hapus_tipe.includes(t)} onChange={() => toggleHapus(t)} />
                       <Label check for={`ht-${t}`} className="small">
-                        {TIPE[t].label}
+                        {LABEL_HAPUS[t].label}
                       </Label>
                     </FormGroup>
                   ))}
@@ -396,6 +406,19 @@ const AlurTambahan = ({ modul, opsi }) => {
                     </FormGroup>
                     {l.sumber === 'posisi' && (
                       <FormGroup check className="mb-0">
+                        <Input
+                          type="checkbox"
+                          id={`gp-${i}`}
+                          checked={l.lewati_jika_sama === 'ganti_pelaksana'}
+                          onChange={(e) => ubahLangkah(i, e.target.checked ? { lewati_jika_sama: 'ganti_pelaksana', cadangan_sumber: 'posisi', cadangan_nilai: l.cadangan_nilai ?? '' } : { lewati_jika_sama: null, cadangan_sumber: null, cadangan_nilai: null })}
+                        />
+                        <Label check for={`gp-${i}`} className="small">
+                          Bila pelaksana SPPD adalah orang ini, ganti dengan jabatan lain
+                        </Label>
+                      </FormGroup>
+                    )}
+                    {l.sumber === 'posisi' && (
+                      <FormGroup check className="mb-0">
                         <Input type="checkbox" id={`th-${i}`} checked={l.nama_hr} onChange={(e) => ubahLangkah(i, { nama_hr: e.target.checked })} />
                         <Label check for={`th-${i}`} className="small">
                           Nama jabatan dari master HR
@@ -403,6 +426,19 @@ const AlurTambahan = ({ modul, opsi }) => {
                       </FormGroup>
                     )}
                   </div>
+                  {l.sumber === 'posisi' && l.lewati_jika_sama === 'ganti_pelaksana' && (
+                    <FormGroup className="mt-2 mb-0">
+                      <Label className="small mb-1">Jabatan pengganti</Label>
+                      <Input type="select" bsSize="sm" value={l.cadangan_nilai ?? ''} onChange={(e) => ubahLangkah(i, { cadangan_nilai: e.target.value === '' ? '' : Number(e.target.value) })}>
+                        <option value="">- pilih jabatan pengganti -</option>
+                        {opsi.jabatan_semua.map((j) => (
+                          <option key={j.id} value={j.id}>
+                            {j.nama} ({j.pemegang.join(', ') || 'kosong'})
+                          </option>
+                        ))}
+                      </Input>
+                    </FormGroup>
+                  )}
                 </div>
               ))}
               <Button size="sm" outline color="primary" disabled={edit.langkah.length >= 10} onClick={() => setEdit({ ...edit, langkah: [...edit.langkah, langkahBaru()] })}>

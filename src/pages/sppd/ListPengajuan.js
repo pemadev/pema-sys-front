@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import DataTable from 'react-data-table-component';
 import { Alert, Badge, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader } from 'reactstrap';
@@ -9,11 +9,13 @@ import PilihTahun from '../../components/atoms/PilihTahun';
 import TombolExcel from '../../components/atoms/TombolExcel';
 import { daftarTahun, formatTanggal, saringTahun, tahunBerjalan, tanggalValid } from '../../utils/tahun';
 import { lebarKolomTombol } from '../../utils/lebarTombol';
-import { pasKolom } from '../../utils/lebarKolom';
+import { pasKolom, pasKolomRapat } from '../../utils/lebarKolom';
 import { setelanTabel } from '../../utils/setelanTabel';
 import AksiBaris from './AksiBaris';
+import { labelLangkahSingkat } from './labelLangkah';
 import ModalBatalEkstend from './ModalBatalEkstend';
 import './style.scss';
+import './ListPengajuan.css';
 
 const LABEL_SUMBER_TIKET = {
   umum: 'Diupload divisi umum',
@@ -24,13 +26,82 @@ const LABEL_SUMBER_TIKET = {
   admin: 'Diupload admin pengaju',
 };
 
-// tab Pengajuan: kolom selebar isinya (tanpa melar mengisi ruang kosong); hanya kolom teks panjang yang menampung sisa ruang
-const KOLOM_LUWES = ['Pelaksana'];
-const rapatkan = (kolom) => kolom.map((k) => (k.width || k.omit ? k : { ...k, grow: KOLOM_LUWES.includes(k.name) ? 1 : 0 }));
+// kolom selebar isinya (tanpa melar mengisi ruang kosong); hanya kolom teks panjang yang menampung sisa ruang
+const KOLOM_LUWES = ['Pelaksana', 'Tujuan SPPD'];
+
+// kelompok SPPD pada tab Pengajuan (berlaku untuk "yang saya ajukan" dan "yang tim ajukan")
+const GRUP = [
+  // [kunci, label penuh, label singkat untuk layar yang lebih sempit]
+  ['semua', 'Semua', 'Semua'],
+  ['menunggu', 'Menunggu approval', 'Menunggu'],
+  ['approved', 'Approved', 'Approved'],
+  ['ditolak', 'SPPD ditolak', 'Ditolak'],
+  ['realisasi', 'Menunggu approval realisasi', 'Approval realisasi'],
+  ['realisasi_ditolak', 'Realisasi ditolak', 'Realisasi ditolak'],
+  ['selesai', 'Selesai', 'Selesai'],
+  ['void', 'Void', 'Void'],
+];
+// jenis proses pada tab PERLU DIPROSES (nilai type_proses dari server): label yang dibaca pengguna divisi umum dan keuangan
+const LABEL_PROSES = {
+  uangmuka: { label: 'Uang muka', warna: 'primary' },
+  realisasi: { label: 'Realisasi', warna: 'success' },
+  pemesanan_tiket: { label: 'Tiket', warna: 'info' },
+};
+const jenisProses = (row) => (LABEL_PROSES[row?.type_proses] || {}).label || '';
+
+// pengajuan extend / Hotel 30% yang masih menunggu approval pada SPPD yang sudah di-approve
+const menungguExtend = (r) => Number(r.extend_menunggu) > 0;
+const menungguHotel = (r) => Number(r.hotel30_menunggu) > 0;
+const ditolakExtend = (r) => Number(r.extend_ditolak) > 0;
+const ditolakHotel = (r) => Number(r.hotel30_ditolak) > 0;
+// anak dari kelompok "Sudah di-approve"
+const SUB_APPROVED = [
+  ['semua', 'Semua'],
+  ['extend', 'Menunggu approval extend'],
+  ['hotel', 'Menunggu approval hotel 30%'],
+  ['extend_ditolak', 'Extend ditolak'],
+  ['hotel_ditolak', 'Hotel 30% ditolak'],
+];
+// ringkasan status di bawah nomor ST: SPPD, realisasi, Hotel 30% dan extend (dua yang terakhir hanya bila ada pengajuan)
+export const NADA = { success: 'sel-st-ok', warning: 'sel-st-tunggu', danger: 'sel-st-tolak', muted: 'sel-st-kosong', dark: 'sel-st-void' };
+const LABEL_REALISASI = { under_review: 'Under Review', verified: 'Verified', rejected: 'Rejected' };
+export const barisStatus = (r) => {
+  const sppd = r.void
+    ? ['SPPD', 'Void', 'dark']
+    : r.current_status === 'signed'
+    ? ['SPPD', 'Approved', 'success']
+    : r.current_status === 'rejected'
+    ? ['SPPD', 'Rejected', 'danger']
+    : ['SPPD', 'Under Review', 'warning'];
+  const real = r.realisasi_status
+    ? ['Realisasi', LABEL_REALISASI[r.realisasi_status] || r.realisasi_status, r.realisasi_status === 'rejected' ? 'danger' : r.realisasi_status === 'verified' ? 'success' : 'warning']
+    : ['Realisasi', 'Belum ada', 'muted'];
+  const hasil = [sppd, real];
+  if (Number(r.jumlah_hotel30) > 0) hasil.push(['Hotel 30%', menungguHotel(r) ? 'Under Review' : ditolakHotel(r) ? 'Rejected' : 'Approved', menungguHotel(r) ? 'warning' : ditolakHotel(r) ? 'danger' : 'success']);
+  if (Number(r.jumlah_ekstend) > 0) hasil.push([`Extend${Number(r.jumlah_ekstend) > 1 ? ` ${r.jumlah_ekstend}x` : ''}`, menungguExtend(r) ? 'Under Review' : ditolakExtend(r) ? 'Rejected' : 'Approved', menungguExtend(r) ? 'warning' : ditolakExtend(r) ? 'danger' : 'success']);
+
+  return hasil;
+};
+const grupSppd = (r) => {
+  if (r.void) return 'void';
+  if (r.current_status === 'rejected') return 'ditolak';
+  if (r.current_status === 'under_review') return 'menunggu';
+  if (r.current_status === 'signed') {
+    if (menungguExtend(r) || menungguHotel(r)) return 'approved';
+    if (!r.realisasi_status) return 'approved';
+    if (r.realisasi_status === 'under_review') return 'realisasi';
+    if (r.realisasi_status === 'rejected') return 'realisasi_ditolak';
+  }
+
+  return 'selesai'; // realisasi sudah diverifikasi
+};
 
 const ListPengajuan = ({
+  grup, // kelompok yang tampil di tab Pengajuan (kosong = tanpa pengelompokan)
+  setGrup,
   submitted,
   updateForm,
+  toggleDetail,
   toggleApproval,
   toggleLog,
   value,
@@ -47,6 +118,16 @@ const ListPengajuan = ({
 }) => {
   const api = useAxios();
   const { auth } = useAuth();
+  // tab kelompok yang aktif digulirkan ke tengah (berguna di HP, saat deretan tab bisa digeser)
+  const tabGrupRef = useRef(null);
+  const [subApproved, setSubApproved] = useState('semua');
+  useEffect(() => {
+    const aktif = tabGrupRef.current ? tabGrupRef.current.querySelector('.gp-item.aktif') : null;
+    if (aktif) aktif.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }, [grup]);
+  useEffect(() => {
+    setSubApproved('semua');
+  }, [grup]);
   // AdminSPPD: banyak tombol per baris, jadi dirapikan menjadi satu tombol utama + menu Aksi
   const adalahAdmin = value !== '2' && !!auth?.user?.roles?.includes('AdminSPPD');
   // tampilan baru tabel berlaku di semua tab
@@ -106,9 +187,40 @@ const ListPengajuan = ({
   const daftarPerluVoid = value === '1' ? (submitted || []).filter(perluVoid) : [];
   const saring = (daftar) => {
     const hasil = saringTahun(daftar, tahun, ['created_at']);
+    // "Tampilkan yang perlu di-void" menampilkan lintas kelompok; selain itu daftar dibatasi pada kelompok yang dipilih
+    if (hanyaPerluVoid && daftarPerluVoid.length > 0) return (hasil || []).filter(perluVoid);
 
-    return hanyaPerluVoid && daftarPerluVoid.length > 0 ? (hasil || []).filter(perluVoid) : hasil;
+    if (!grup || grup === 'semua') return hasil;
+    // extend / Hotel 30% yang ditolak: SPPD-nya tetap approved, dicari lintas kelompok (realisasi bisa sudah berjalan)
+    if (grup === 'approved' && ['extend_ditolak', 'hotel_ditolak'].includes(subApproved)) {
+      const tolak = subApproved === 'extend_ditolak' ? ditolakExtend : ditolakHotel;
+
+      return (hasil || []).filter((r) => r.current_status === 'signed' && !r.void && tolak(r));
+    }
+    const dalamGrup = (hasil || []).filter((r) => grupSppd(r) === grup);
+    if (grup === 'approved' && subApproved === 'extend') return dalamGrup.filter(menungguExtend);
+    if (grup === 'approved' && subApproved === 'hotel') return dalamGrup.filter(menungguHotel);
+
+    return dalamGrup;
   };
+  // jumlah per kelompok (mengikuti filter tahun)
+  const jumlahGrup = {};
+  const jumlahSub = {};
+  if (grup) {
+    (saringTahun(submitted, tahun, ['created_at']) || []).forEach((r) => {
+      jumlahGrup[grupSppd(r)] = (jumlahGrup[grupSppd(r)] || 0) + 1;
+      jumlahGrup.semua = (jumlahGrup.semua || 0) + 1;
+      if (r.current_status === 'signed' && !r.void) {
+        if (ditolakExtend(r)) jumlahSub.extend_ditolak = (jumlahSub.extend_ditolak || 0) + 1;
+        if (ditolakHotel(r)) jumlahSub.hotel_ditolak = (jumlahSub.hotel_ditolak || 0) + 1;
+      }
+      if (grupSppd(r) === 'approved') {
+        jumlahSub.semua = (jumlahSub.semua || 0) + 1;
+        if (menungguExtend(r)) jumlahSub.extend = (jumlahSub.extend || 0) + 1;
+        if (menungguHotel(r)) jumlahSub.hotel = (jumlahSub.hotel || 0) + 1;
+      }
+    });
+  }
 
   useEffect(() => {
     setListP(saring(submitted));
@@ -118,7 +230,7 @@ const ListPengajuan = ({
     if (value === '4') {
       setHPro(true);
     }
-  }, [submitted, value, tahun, hanyaPerluVoid]);
+  }, [submitted, value, tahun, hanyaPerluVoid, grup, subApproved]);
 
   useEffect(() => {
     const result = saring(submitted)?.filter((p) =>
@@ -126,7 +238,7 @@ const ListPengajuan = ({
     );
     setListP(result);
     console.log(search);
-  }, [search, tahun, hanyaPerluVoid]);
+  }, [search, tahun, hanyaPerluVoid, grup, subApproved]);
 
 
 
@@ -142,7 +254,7 @@ const ListPengajuan = ({
     const l = [];
     if (value === '1' && !row.void) l.push(row.current_status !== 'signed' ? 'Update' : 'Ekstend');
     if (row.current_status === 'signed' && value === '1' && !row.void) l.push('Hotel 30%');
-    l.push('Approval', 'Logs');
+    l.push('Detail', 'Approval', 'Logs');
     if (value === '3') l.push('Review');
     l.push('Docs');
     if (value === '4' && !modeKeuangan) l.push(modeSelesai ? 'Ubah Tiket' : 'Process');
@@ -156,15 +268,18 @@ const ListPengajuan = ({
     const a = [];
     const approval = { label: 'Approval', ikon: 'verified', warna: 'success', jalan: () => toggleApproval(row) };
     // tab Pengajuan: semua aksi ada di menu Action (tanpa tombol utama)
-    if (value === '3') a.push({ label: 'Review', ikon: 'rate_review', warna: 'danger', jalan: () => toggleR(row) });
+    if (value === '3') a.push({ label: 'Review', warna: 'primary', jalan: () => toggleR(row) });
     if (value === '4' && !modeSelesai && !modeKeuangan) a.push({ label: 'Process', ikon: 'play_circle', warna: 'info', jalan: () => done(row) });
     if (value === '4' && modeSelesai) a.push({ label: 'Ubah Tiket', ikon: 'confirmation_number', warna: 'info', jalan: () => ubah(row) });
     if (value === '1' && !row.void) a.push({ label: row.current_status !== 'signed' ? 'Update' : 'Ekstend', ikon: 'edit', warna: 'danger', jalan: () => update(row) });
     if (row.current_status === 'signed' && value === '1' && !row.void) a.push({ label: 'Hotel 30%', ikon: 'hotel', warna: 'dark', jalan: () => toggle3(row) });
     if (Number(row.jumlah_ekstend) > 0 && !row.void) a.push({ label: 'Batalkan Extend', ikon: 'event_busy', warna: 'danger', jalan: () => setBatalRow(row) });
+    a.push({ label: 'Detail', ikon: 'info', warna: 'dark', jalan: () => toggleDetail(row) });
     a.push(approval);
     a.push({ label: 'Logs', ikon: 'history', warna: 'primary', jalan: () => toggleLog(row) });
     a.push({ label: 'Docs', ikon: 'description', warna: 'warning', jalan: () => toggleDoc(row) });
+    // setelah realisasi diunggah: cetak semua dokumen SPPD berurutan dalam satu PDF (serah terima, ST, laporan, extend, hotel 30%, pernyataan rill)
+    if (row.realisasi_status && !row.void) a.push({ label: 'Cetak Doc', ikon: 'print', warna: 'dark', jalan: () => toggleDoc(row, 'lengkap') });
     if (bisaRealisasi(row)) {
       a.push({
         label: labelRealisasi(row),
@@ -178,11 +293,20 @@ const ListPengajuan = ({
     return a;
   };
 
+  // tab SPPD SAYA (value 2): tombol utama Logs, aksi lainnya masuk menu More
+  const aksiSppdSaya = (row) => {
+    const semua = aksiBaris(row);
+    const logs = semua.find((x) => x.label === 'Logs');
+
+    return logs ? [logs, ...semua.filter((x) => x !== logs)] : semua;
+  };
+
   const columns = [
     {
       name: 'Actions',
-      width: adalahAdmin ? (value === '1' ? '130px' : '220px') : lebarKolomTombol(submitted, labelsAksi),
-      selector: (row) => (adalahAdmin ? <AksiBaris aksi={aksiBaris(row)} semuaDiMenu={value === '1'} /> : (
+      width: value === '3' ? '220px' : value === '2' ? '190px' : adalahAdmin ? (value === '1' ? '130px' : '220px') : lebarKolomTombol(submitted, labelsAksi),
+      // tab Review: tombol Review (jenis persetujuan sebagai tulisan kecil di bawahnya) dan More untuk aksi lainnya
+      selector: (row) => (value === '3' ? <AksiBaris aksi={aksiBaris(row)} ketUtama={labelLangkahSingkat(row.current_type)} labelLain="More" /> : value === '2' ? <AksiBaris aksi={aksiSppdSaya(row)} labelLain="More" seragam /> : adalahAdmin ? <AksiBaris aksi={aksiBaris(row)} semuaDiMenu={value === '1'} ketUtama={value === '4' && !modeSelesai && !modeKeuangan ? jenisProses(row) || undefined : undefined} /> : (
         <>
           {value === '1' && !row.void ? (
             <Button
@@ -212,6 +336,16 @@ const ListPengajuan = ({
             />
           ) : ('')}
 
+          <Button
+            className="me-2"
+            size="sm"
+            outline
+            color="dark"
+            tag="input"
+            type="reset"
+            value="Detail"
+            onClick={() => toggleDetail(row)}
+          />
           <Button
             className="me-2"
             size="sm"
@@ -258,16 +392,10 @@ const ListPengajuan = ({
           />
 
           {value === '4' && !modeSelesai && !modeKeuangan ? (
-            <Button
-              className="me-2"
-              size="sm"
-              outline
-              color="info"
-              tag="input"
-              type="reset"
-              value="Process"
-              onClick={() => done(row)}
-            />
+            <Button className="me-2" size="sm" outline color="info" style={{ lineHeight: 1.2 }} onClick={() => done(row)}>
+              Process
+              {jenisProses(row) ? <small style={{ display: 'block', fontSize: 10, fontWeight: 500, opacity: 0.85, lineHeight: 1.1 }}>{jenisProses(row)}</small> : null}
+            </Button>
           ) : (
             ''
           )}
@@ -357,6 +485,25 @@ const ListPengajuan = ({
       name: 'Jabatan',
       selector: (row) => row.jabatan,
     },
+    {
+      name: 'Tujuan SPPD',
+      ukur: (row) => (row.tujuan_daftar || []).map((t) => `${t.nama}${String.fromCharCode(10)}Berangkat 00 Mmm 0000 00:00 - Tiba 00 Mmm 0000 00:00`).join(String.fromCharCode(10)),
+      selector: (row) =>
+        (row.tujuan_daftar || []).length ? (
+          <div className="sel-tumpuk">
+            {row.tujuan_daftar.map((t) => (
+              <div className="sel-tujuan" key={`${t.nama}-${t.berangkat}`}>
+                <span className="sel-utama">{t.nama}</span>
+                <span className="sel-kecil">
+                  {formatTanggal(t.berangkat, 'DD MMM YYYY HH:mm')} - {formatTanggal(t.tiba, 'DD MMM YYYY HH:mm')}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          '-'
+        ),
+    },
 
     {
       name: 'Diajukan sejak',
@@ -365,13 +512,15 @@ const ListPengajuan = ({
         formatTanggal(row.created_at, 'M/D/YYYY h:mm:ss A'),
     },
     {
-      name: 'Jenis Proses',
+      name: modeKeuangan ? 'Jenis Proses' : 'Keterangan',
       selector: (row) =>
       (
         <>
-          <Badge color="info" style={{ width: '100px' }}>
-            {row.type_proses}
-          </Badge>
+          {modeKeuangan ? (
+            <Badge color={(LABEL_PROSES[row.type_proses] || {}).warna || 'info'} style={{ width: '100px' }}>
+              {(LABEL_PROSES[row.type_proses] || {}).label || row.type_proses}
+            </Badge>
+          ) : null}
           {row.uangmuka_aktual ? (
             <Badge color="warning" className="ms-1" title={row.catatan_aktual || 'Termin uang muka tidak dibayar di muka'}>
               {Array.isArray(row.termin_aktual) && row.termin_aktual.length ? `Termin ${row.termin_aktual.join(', ')} dibayar di aktual` : 'Dibayar di aktual'}
@@ -483,27 +632,23 @@ const ListPengajuan = ({
         hasil.push({
           ...k,
           ukur: (row) => `${row.nomor_sppd || ''}
-${[value !== '4' && row.jumlah_ekstend > 0 ? 'Extend 2x' : '', row.jumlah_hotel30 > 0 ? 'Hotel 30%' : ''].filter(Boolean).join('   ')}`,
+${barisStatus(row).map(([n, v]) => `${n}: ${v}`).join(String.fromCharCode(10))}`,
           selector: (row) => (
             <div className="sel-tumpuk">
               <span className="sel-utama">{row.nomor_sppd}</span>
-              {(value !== '4' && row.jumlah_ekstend > 0) || row.jumlah_hotel30 > 0 ? (
-                <span className="sel-tanda">
-                  {value !== '4' && row.jumlah_ekstend > 0 ? (
-                    <span className="sel-extend" title={`Sudah mengajukan extend (${row.jumlah_ekstend}x)`}>
-                      Extend{row.jumlah_ekstend > 1 ? ` ${row.jumlah_ekstend}x` : ''}
-                    </span>
-                  ) : null}
-                  {row.jumlah_hotel30 > 0 ? (
-                    <span className="sel-extend sel-hotel30" title={`Sudah mengajukan Hotel 30% (${row.jumlah_hotel30} tujuan)`}>
-                      Hotel 30%
-                    </span>
-                  ) : null}
-                </span>
-              ) : null}
+              <span className="sel-status">
+                {barisStatus(row).map(([nama, nilai, nada]) => (
+                  <span className="sel-st-baris" key={nama} title={nama === 'SPPD' && row.alasan_void ? row.alasan_void : undefined}>
+                    <span className="sel-st-nama">{nama}</span>
+                    <span className={`sel-st-nilai ${NADA[nada]}`}>{nilai}</span>
+                  </span>
+                ))}
+              </span>
             </div>
           ),
         });
+      } else if (k.name === 'Status Pengajuan' || k.name === 'Status Realisasi') {
+        // sudah digabung ke bawah nomor ST (tab Pengajuan)
       } else if (k.name === 'Nama') {
         hasil.push({
           name: 'Pelaksana',
@@ -520,7 +665,7 @@ ${row.jabatan || ''}`,
         // sudah digabung ke kolom Pelaksana
       } else if (k.name === 'Diajukan oleh') {
         hasil.push({
-          name: 'Diajukan',
+          name: 'Diajukan oleh',
           ukur: (row) => `${row.first_name || ''}
 ${formatTanggal(row.created_at, 'DD MMM YYYY HH:mm')}`,
           selector: (row) => (
@@ -571,9 +716,41 @@ ${formatTanggal(row.created_at, 'DD MMM YYYY HH:mm')}`,
           </Button>
         </Alert>
       ) : null}
+      {grup ? (
+        <div className="gp-tab" role="tablist" aria-label="Kelompok SPPD" ref={tabGrupRef}>
+          {GRUP.map(([k, label, singkat]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={grup === k && !hanyaPerluVoid}
+              title={label}
+              className={`gp-item ${k}${grup === k && !hanyaPerluVoid ? ' aktif' : ''}`}
+              onClick={() => {
+                setHanyaPerluVoid(false);
+                setGrup(k);
+              }}
+            >
+              <span className="gp-label gp-penuh">{label}</span>
+              <span className="gp-label gp-singkat">{singkat}</span>
+              <span className="gp-angka">{jumlahGrup[k] || 0}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {grup === 'approved' && !hanyaPerluVoid ? (
+        <div className="gp-sub" role="tablist" aria-label="Rincian Approved">
+          {SUB_APPROVED.map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={subApproved === k} className={subApproved === k ? 'aktif' : ''} onClick={() => setSubApproved(k)}>
+              {label}
+              <span className="gp-angka">{jumlahSub[k] || 0}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       <DataTable
         keyField={value === '4' ? 'id_unique' : 'id'}
-        columns={tampilanBaru ? rapatkan(pasKolom(kolomRapi(columns), listP)) : pasKolom(columns, listP)}
+        columns={tampilanBaru ? pasKolomRapat(kolomRapi(columns), listP, KOLOM_LUWES) : pasKolom(columns, listP)}
         data={listP}
         {...setelanTabel}
         pointerOnHover={false}
@@ -626,6 +803,9 @@ ListPengajuan.propTypes = {
   toggleApproval: PropTypes.func,
   toggleLog: PropTypes.func,
   value: PropTypes.string,
+  grup: PropTypes.string,
+  setGrup: PropTypes.func,
+  toggleDetail: PropTypes.func,
   toggleR: PropTypes.func,
   toggleDoc: PropTypes.func,
   toggleRe: PropTypes.func,

@@ -6,24 +6,27 @@ import './PanelEkstend.css';
 
 // Action per baris untuk AdminSPPD: aksi pertama menjadi tombol utama, sisanya masuk menu "Action".
 // aksi: [{ label, warna, ikon, jalan, pisah? }]
-const AksiBaris = ({ aksi, semuaDiMenu }) => {
+const AksiBaris = ({ aksi, semuaDiMenu, ketUtama, labelLain, seragam }) => {
   // semuaDiMenu: tanpa tombol utama, seluruh aksi masuk ke menu Action
   const [utama, ...sisa] = aksi;
   const lain = semuaDiMenu ? aksi : sisa;
   if (!utama) return null;
 
   return (
-    <div className="aksi-admin">
+    <div className={`aksi-admin${ketUtama ? ' aksi-sama' : ''}${seragam ? ' aksi-seragam' : ''}`}>
       {semuaDiMenu ? null : (
-        <Button size="sm" color={utama.warna} outline className="aksi-utama" onClick={utama.jalan} disabled={!!utama.nonaktif} title={utama.nonaktif || undefined}>
-          {utama.ikon ? <MaterialIcon icon={utama.ikon} /> : null}
-          {utama.label}
+        <Button size="sm" color={utama.warna} outline className={`aksi-utama${ketUtama ? ' aksi-dua-baris' : ''}`} onClick={utama.jalan} disabled={!!utama.nonaktif} title={utama.nonaktif || undefined}>
+          <span className="aksi-judul-utama">
+            {utama.ikon ? <MaterialIcon icon={utama.ikon} /> : null}
+            {utama.label}
+          </span>
+          {ketUtama ? <small className="aksi-ket">{ketUtama}</small> : null}
         </Button>
       )}
       {lain.length > 0 ? (
         <UncontrolledDropdown>
           <DropdownToggle size="sm" color="light" className="aksi-lain" aria-label="Action lainnya">
-            Action <MaterialIcon icon="expand_more" className="aksi-panah" />
+            {labelLain || 'Action'} <MaterialIcon icon="expand_more" className="aksi-panah" />
           </DropdownToggle>
           <DropdownMenu end container="body" className="aksi-menu">
             <div className="aksi-judul">Pilih action</div>
@@ -57,6 +60,9 @@ AksiBaris.propTypes = {
     }),
   ).isRequired,
   semuaDiMenu: PropTypes.bool,
+  ketUtama: PropTypes.string, // tulisan kecil di dalam tombol utama, di bawah labelnya
+  labelLain: PropTypes.string, // nama tombol menu (default Action)
+  seragam: PropTypes.bool, // tombol utama dan menu berukuran sama
 };
 
 export default AksiBaris;

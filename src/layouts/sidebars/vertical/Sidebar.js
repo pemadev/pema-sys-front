@@ -9,10 +9,14 @@ import NavSubMenu from './NavSubMenu';
 import probg from '../../../assets/images/bg/download.jpg';
 import useAuth from '../../../hooks/useAuth';
 import { fotoKaryawan, onAvatarError } from '../../../utils/defaultAvatar';
+import useBadgeMenu from '../../../hooks/useBadgeMenu';
 
 const Sidebar = () => {
   const { auth } = useAuth();
   const location = useLocation();
+  // angka di menu SPPD dan ADM (jumlah item yang menunggu tindakan pada tab masing-masing)
+  const badgeMenu = useBadgeMenu();
+  const angkaMenu = (href) => (href === '/sppd' ? badgeMenu.sppd : href === '/adm' ? badgeMenu.adm : 0);
   const currentURL = location.pathname.split('/').slice(0, -1).join('/');
 
   //const [collapsed, setCollapsed] = useState(null);
@@ -66,8 +70,8 @@ const Sidebar = () => {
                   className={location.pathname === navi.href ? 'activeLink' : ''}
                   to={navi.href}
                   title={navi.title}
-                  suffix={navi.suffix}
-                  suffixColor={navi.suffixColor}
+                  suffix={angkaMenu(navi.href) > 99 ? '99+' : angkaMenu(navi.href) > 0 ? angkaMenu(navi.href) : navi.suffix}
+                  suffixColor={angkaMenu(navi.href) > 0 ? 'bg-danger' : navi.suffixColor}
                   icon={navi.icon}
                 />
               );

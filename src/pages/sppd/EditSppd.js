@@ -19,6 +19,7 @@ import { alert } from '../../components/atoms/Toast';
 import useAxios from '../../hooks/useAxios';
 import './style.scss';
 import { OPSI_TIKET, OPSI_HOTEL, OPSI_TRANSPORT } from './opsiSppd';
+import PilihanLayanan from './PilihanLayanan';
 
 const EditSppd = ({
   wannaEdit,
@@ -140,7 +141,7 @@ const EditSppd = ({
     },
     {
       name: 'Transport Lokal',
-      selector: (row) => (row.transport_lokal === 'vendor' ? 'Vendor' : 'Mandiri'),
+      selector: (row) => OPSI_TRANSPORT.find((o) => o.key === row.transport_lokal)?.singkat || 'Mandiri',
     },
   ];
 
@@ -285,7 +286,7 @@ const EditSppd = ({
           moda: item.moda,
           perlu_tiket: [0, 2].includes(item.perlu_tiket) ? item.perlu_tiket : 1,
           hotel_oleh: ['admin', 'tidak'].includes(item.hotel_oleh) ? item.hotel_oleh : 'sendiri',
-          transport_lokal: item.transport_lokal === 'vendor' ? 'vendor' : 'mandiri',
+          transport_lokal: ['vendor', 'kantor'].includes(item.transport_lokal) ? item.transport_lokal : 'mandiri',
           ubbm: item.bbm,
           shareWith: item.share_with,
         };
@@ -889,61 +890,9 @@ Jakarta Pusat 10110"
                 </B>
               </Box>
 
-              <Box
-                sx={{ p: 2, borderRadius: 2, border: '0.5px solid #C4C4C4' }}
-                className="tj-kartu mb-3"
-                role="radiogroup"
-                aria-label="Perlu tiket"
-              >
-                <div className="mb-2" style={{ fontWeight: 600 }}>
-                  Perlu tiket?
-                </div>
-                <div className="d-flex flex-wrap gap-2">
-                  {OPSI_TIKET.map((o) => (
-                    <B
-                      key={o.key}
-                      className="btn-sm"
-                      color={o.warna}
-                      outline
-                      role="radio"
-                      aria-checked={perluTiket === o.key}
-                      active={perluTiket === o.key}
-                      onClick={() => setPerluTiket(o.key)}
-                    >
-                      {o.label}
-                    </B>
-                  ))}
-                </div>
-                <small className="text-muted d-block mt-2">{OPSI_TIKET.find((o) => o.key === perluTiket)?.ket}</small>
-              </Box>
-
-              <Box sx={{ p: 2, borderRadius: 2, border: '0.5px solid #C4C4C4' }} className="tj-kartu mb-3" role="radiogroup" aria-label="Hotel">
-                <div className="mb-2" style={{ fontWeight: 600 }}>
-                  Hotel
-                </div>
-                <div className="d-flex flex-wrap gap-2">
-                  {OPSI_HOTEL.map((o) => (
-                    <B key={o.key} className="btn-sm" color="success" outline role="radio" aria-checked={hotelOleh === o.key} active={hotelOleh === o.key} onClick={() => setHotelOleh(o.key)}>
-                      {o.label}
-                    </B>
-                  ))}
-                </div>
-                <small className="text-muted d-block mt-2">{OPSI_HOTEL.find((o) => o.key === hotelOleh)?.ket}</small>
-              </Box>
-
-              <Box sx={{ p: 2, borderRadius: 2, border: '0.5px solid #C4C4C4' }} className="tj-kartu mb-3" role="radiogroup" aria-label="Transportasi lokal">
-                <div className="mb-2" style={{ fontWeight: 600 }}>
-                  Transportasi lokal
-                </div>
-                <div className="d-flex flex-wrap gap-2">
-                  {OPSI_TRANSPORT.map((o) => (
-                    <B key={o.key} className="btn-sm" color="success" outline role="radio" aria-checked={transportLokal === o.key} active={transportLokal === o.key} onClick={() => setTransportLokal(o.key)}>
-                      {o.label}
-                    </B>
-                  ))}
-                </div>
-                <small className="text-muted d-block mt-2">{OPSI_TRANSPORT.find((o) => o.key === transportLokal)?.ket}</small>
-              </Box>
+              <PilihanLayanan
+                {...{ perluTiket, setPerluTiket, hotelOleh, setHotelOleh, transportLokal, setTransportLokal }}
+              />
 
               <Box className="mb-3">
                 <TextField

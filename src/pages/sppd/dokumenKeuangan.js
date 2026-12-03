@@ -10,6 +10,10 @@ import logoTabel from '../../assets/images/logos/logo-tabel.png';
 // setelah dicetak); nama penandatangan dari sistem.
 
 // Akun dan isian tetap voucher (ubah di sini bila berganti)
+// Voucher uang muka di atas batas ini diperiksa Manajer Keuangan lalu disetujui Direktur Umum dan Keuangan; sampai batas ini (termasuk) cukup
+// "Diperiksa dan Disetujui" Manajer Keuangan.
+export const BATAS_PERSETUJUAN_DIREKTUR = 10000000;
+
 export const KONFIG_VOUCHER = {
   akunUangMuka: { kode: '112.001.000.000', nama: 'UANG MUKA SPPD' },
   akunBank: { kode: '102.001.002.000', nama: 'BANK SYARIAH INDONESIA - KCP LUENG BATA' },
@@ -482,15 +486,23 @@ export const unduhVoucher = async ({ sppd, ringkasan, data, ekstend, petugas, ch
   tulis(ws, g('J26'), ':', { size: 18, rata: 'center' });
   tulis(ws, g('K26'), { formula: g('K10'), result: hariIni }, { size: 18, rata: 'left', fmt: 'dd-mm-yy' });
 
-  // tanda tangan: Disajikan Oleh (pengguna yang mengunduh) dan Diperiksa dan Disetujui Oleh (Manajer Keuangan, dari sistem)
+  // tanda tangan: Disajikan Oleh (pengguna yang mengunduh), Manajer Keuangan, dan (bila di atas batas) Direktur Umum dan Keuangan, semuanya dari sistem
   tulis(ws, g('C30:E30'), 'Disajikan Oleh,', { bold: true, size: 18 });
   tulis(ws, g('F32'), 'Tgl:              /                 /2026', { bold: true, size: 18 });
   tulis(ws, g('C36:E36'), data?.pencetak?.nama || '..............................', { bold: true, size: 18, underline: true });
   tulis(ws, g('C37:E37'), data?.pencetak?.jabatan || '', { size: 18 });
-  tulis(ws, g('C40:E40'), 'Diperiksa dan Disetujui Oleh,', { bold: true, size: 18 });
+  // total voucher di atas batas: Manajer Keuangan hanya memeriksa dan Direktur Umum dan Keuangan menyetujui (blok kanan, mulai kolom I agar tulisan "Tgl" blok Manajer tidak terpotong); selain itu Manajer Keuangan memeriksa dan menyetujui
+  const perluDirektur = total > BATAS_PERSETUJUAN_DIREKTUR;
+  tulis(ws, g('C40:E40'), perluDirektur ? 'Diperiksa Oleh,' : 'Diperiksa dan Disetujui Oleh,', { bold: true, size: 18 });
   tulis(ws, g('F42'), { formula: g('F32'), result: 'Tgl:              /                 /2026' }, { bold: true, size: 18 });
   tulis(ws, g('C46:E46'), data?.manajer_keuangan?.nama || '..............................', { bold: true, size: 18, underline: true });
   tulis(ws, g('C47:E47'), data?.manajer_keuangan?.jabatan || '', { size: 18 });
+  if (perluDirektur) {
+    tulis(ws, g('I40:K40'), 'Disetujui Oleh,', { bold: true, size: 18 });
+    tulis(ws, g('I42'), { formula: g('F32'), result: 'Tgl:              /                 /2026' }, { bold: true, size: 18 });
+    tulis(ws, g('I46:K46'), data?.dir_keuangan?.nama || '..............................', { bold: true, size: 18, underline: true });
+    tulis(ws, g('I47:K47'), data?.dir_keuangan?.jabatan || '', { size: 18 });
+  }
   tulis(ws, g('C48:K48'), '*Catatan : Tidak Berlaku Apabila Belum Ada Persetujuan', { size: 16, bold: true });
 
   // tinggi baris mengikuti file contoh

@@ -537,3 +537,140 @@
 .lp-aktual-ada > span { display: inline-flex; align-items: center; gap: 6px; }
 .lp-aktual-ada small { color: var(--lp-teks-redup); font-weight: 500; font-size: 0.74rem; }
 .dark .lp-aktual-ada, [data-bs-theme='dark'] .lp-aktual-ada { background: #2b2210; border-color: #6b4e16; color: #fbbf24; }
+
+/* checklist dokumen pada lembar review: kartu per dokumen */
+.lp-doc-ringkas { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; color: var(--lp-teks-lembut); font-size: 0.8rem; }
+.lp-doc-ringkas b { flex: 0 0 auto; padding: 2px 10px; border-radius: 999px; background: var(--lp-latar); color: var(--lp-teks-lembut); font-size: 0.76rem; }
+.lp-doc-ringkas b.lengkap { background: var(--lp-wa-lembut); color: var(--lp-wa); }
+.lp-doc-no { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--lp-latar); color: var(--lp-teks-lembut); font-size: 0.72rem; font-weight: 700; }
+.lp-doc-status { padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+.lp-doc-status.ada { background: var(--lp-wa-lembut); color: var(--lp-wa); }
+.lp-doc-status.kosong { background: rgba(217, 45, 32, 0.08); color: var(--lp-bahaya); }
+.lp-seg { display: inline-flex; flex: 0 0 auto; }
+.lp-seg-opsi { position: relative; display: inline-flex; align-items: center; justify-content: center; margin: 0; min-height: 34px; padding: 4px 12px; border: 1.5px solid var(--lp-garis-input); color: var(--lp-teks-lembut); font-size: 0.8rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.lp-seg-opsi + .lp-seg-opsi { margin-left: -1.5px; }
+.lp-seg-opsi:first-child { border-radius: 10px 0 0 10px; }
+.lp-seg-opsi:last-child { border-radius: 0 10px 10px 0; }
+.lp-seg-opsi input { position: absolute; opacity: 0; pointer-events: none; }
+.lp-seg-opsi.aktif { z-index: 1; }
+.lp-seg-opsi.aktif.ya { border-color: var(--lp-wa); background: var(--lp-wa-lembut); color: var(--lp-wa); }
+.lp-seg-opsi.aktif.tidak { border-color: var(--lp-bahaya); background: rgba(217, 45, 32, 0.08); color: var(--lp-bahaya); }
+.lp-seg-opsi:focus-within { outline: 2px solid var(--lp-aksen); outline-offset: 1px; z-index: 2; }
+.lp-seg-opsi.nonaktif { opacity: 0.45; cursor: not-allowed; background: var(--lp-latar); }
+
+/* rincian total biaya SPPD di baris dokumen "Rincian Biaya" */
+.lp-rb { margin-top: 2px; font-size: 0.8rem; }
+.lp-rb > summary { cursor: pointer; color: var(--lp-aksen); font-weight: 600; }
+.lp-rb-tujuan { margin-top: 8px; }
+.lp-rb-judul { font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
+.lp-rb-tabel { width: 100%; border-collapse: collapse; }
+.lp-rb-tabel td { padding: 4px 8px; border-top: 1px solid var(--lp-garis); }
+.lp-rb-pct { color: var(--lp-teks-redup); white-space: nowrap; }
+.lp-rb-nilai { text-align: right; white-space: nowrap; }
+.lp-rb-total td { font-weight: 700; background: var(--lp-latar); }
+.lp-rb-ringkas { margin-top: 10px; border: 1px solid var(--lp-garis); }
+
+/* checklist dokumen sebagai tabel sejajar: No | Dokumen | Status | Berkas | Pemeriksaan */
+.lp-dt { display: flex; flex-direction: column; border: 1px solid var(--lp-garis); border-radius: 12px; overflow: hidden; background: var(--lp-kartu); }
+.lp-dt-baris { display: grid; grid-template-columns: 26px minmax(0, 1fr) 84px minmax(110px, 170px) 190px; align-items: center; column-gap: 12px; padding: 10px 12px; border-top: 1px solid var(--lp-garis); border-left: 4px solid transparent; }
+.lp-dt-kepala { border-top: 0; background: var(--lp-latar); color: var(--lp-teks-redup); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding-top: 8px; padding-bottom: 8px; }
+.lp-dt-kepala .tengah { text-align: center; }
+.lp-dt-isi.sesuai { border-left-color: var(--lp-wa); }
+.lp-dt-isi.tidak-sesuai { border-left-color: var(--lp-bahaya); }
+.lp-dt-nama { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 0.86rem; overflow-wrap: anywhere; }
+.lp-dt-nama small { color: var(--lp-teks-redup); font-size: 0.76rem; }
+.lp-dt-status { display: flex; justify-content: center; }
+.lp-dt-status .lp-doc-status { min-width: 74px; text-align: center; }
+.lp-dt-berkas { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.lp-dt-lihat { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; color: var(--lp-aksen); font-size: 0.8rem; font-weight: 600; text-decoration: none; }
+.lp-dt-lihat:hover { text-decoration: underline; }
+.lp-dt-lihat .material-icons { font-size: 16px; }
+.lp-dt-lihat small { color: var(--lp-teks-redup); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-dt-kosong { color: var(--lp-teks-redup); }
+.lp-dt-isi .lp-doc-periksa { justify-self: center; }
+.lp-dt-isi .lp-seg-opsi { min-width: 84px; }
+.lp-dt-isi .lp-rb { grid-column: 2 / -1; margin-top: 8px; }
+@media (max-width: 767.98px) {
+  .lp-dt-kepala { display: none; }
+  .lp-dt-baris { grid-template-columns: 26px minmax(0, 1fr) auto; row-gap: 8px; }
+  .lp-dt-status { grid-column: 3; grid-row: 1; }
+  .lp-dt-berkas { grid-column: 2 / -1; }
+  .lp-dt-isi .lp-doc-periksa { grid-column: 1 / -1; justify-self: stretch; }
+  .lp-dt-isi .lp-doc-periksa .lp-seg-opsi { flex: 1 1 0; }
+  .lp-dt-isi .lp-rb { grid-column: 1 / -1; }
+}
+.lp-dt-tombol { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 0.8rem; font-weight: 600; }
+.lp-rb-kotak { border: 1px solid var(--lp-garis); border-radius: 10px; overflow: hidden; }
+.lp-rb-tabel th { padding: 6px 8px; background: var(--lp-latar); color: var(--lp-teks-redup); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; text-align: left; }
+.lp-rb-tabel th.lp-rb-nilai { text-align: right; }
+
+/* jenis persetujuan yang sedang direview (mis. Persetujuan hotel 30%) */
+.lp-jenis { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: var(--lp-aksen-lembut); color: var(--lp-aksen); font-size: 0.85rem; }
+.lp-jenis i { font-size: 20px; }
+.lp-jenis span { color: var(--lp-teks-redup); font-size: 0.78rem; }
+.lp-jenis strong { font-weight: 700; }
+
+/* keputusan terkunci Tolak karena ada dokumen yang tidak sesuai */
+.lp-keputusan-opsi.nonaktif { opacity: 0.45; cursor: not-allowed; }
+.lp-info-tolak { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 0.82rem; line-height: 1.4; }
+
+/* daftar rincian biaya aktual (format formulir keuangan): modal dilebarkan dan tabel memenuhi lebar modal tanpa gulir samping di desktop;
+   hanya layar sempit (di bawah 992px) yang boleh menggulir ke samping */
+.lp-modal-lebar.modal-xl { max-width: min(1320px, 96vw); }
+.lp-ra-gulir { overflow-x: visible; }
+.lp-ra { width: 100%; table-layout: auto; font-size: 0.78rem; }
+.lp-ra th, .lp-ra td { vertical-align: top; padding: 6px 7px; overflow-wrap: anywhere; }
+.lp-ra th { white-space: nowrap; }
+.lp-ra td:nth-child(1) { width: 34px; }
+.lp-ra td:nth-child(3), .lp-ra td:nth-child(8), .lp-ra td:nth-child(9) { white-space: nowrap; }
+.lp-ra-tengah { text-align: center; }
+.lp-ra-lanjut td { border-top-style: dashed; }
+@media (max-width: 991.98px) {
+  .lp-ra-gulir { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .lp-ra { min-width: 860px; }
+}
+
+.lp-ra-catatan { display: block; margin-top: 2px; color: #b45309; font-size: 0.72rem; font-weight: 500; line-height: 1.3; }
+
+/* dokumen realisasi biaya pada lembar verifikasi realisasi: kartu daftar dengan ikon, keterangan, nominal, dan tombol lihat */
+.lp-dr { margin-top: 16px; border: 1px solid var(--lp-garis); border-radius: 12px; overflow: hidden; }
+.lp-dr-kepala { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 14px; background: var(--lp-aksen-lembut); font-size: 0.82rem; font-weight: 700; }
+.lp-dr-kepala small { color: var(--lp-teks-redup); font-size: 0.74rem; font-weight: 500; }
+.lp-dr-daftar { list-style: none; margin: 0; padding: 0; }
+.lp-dr-daftar li + li { border-top: 1px solid var(--lp-garis); }
+.lp-dr-baris { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; background: transparent; color: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: background 0.12s; }
+.lp-dr-baris:hover { background: var(--lp-aksen-lembut); color: inherit; text-decoration: none; }
+.lp-dr-baris:focus-visible { outline: 2px solid var(--lp-aksen); outline-offset: -2px; }
+.lp-dr-ikon { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--lp-aksen-lembut); color: var(--lp-aksen); }
+.lp-dr-ikon i { font-size: 19px; }
+.lp-dr-ikon.utama { background: var(--lp-aksen); color: #fff; }
+.lp-dr-teks { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lp-dr-teks strong { font-size: 0.86rem; font-weight: 600; line-height: 1.3; }
+.lp-dr-teks small { color: var(--lp-teks-redup); font-size: 0.76rem; line-height: 1.35; overflow-wrap: anywhere; }
+.lp-dr-nilai { flex: 0 0 auto; font-size: 0.84rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lp-dr-aksi { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 1px; color: var(--lp-aksen); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.lp-dr-aksi i { font-size: 17px; }
+.lp-dr .lp-kosong { margin: 0; border: 0; border-top: 1px solid var(--lp-garis); border-radius: 0; }
+@media (max-width: 575.98px) {
+  .lp-dr-baris { flex-wrap: wrap; row-gap: 4px; }
+  .lp-dr-teks { flex-basis: calc(100% - 100px); }
+  .lp-dr-nilai { margin-left: 46px; }
+  .lp-dr-aksi { margin-left: auto; }
+}
+
+/* hotel melebihi batas pada lembar cek dokumen / verifikasi */
+.lp-peringatan-hotel { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #fff7e6; color: #8a5200; font-size: 0.84rem; line-height: 1.4; }
+.lp-peringatan-hotel > i { flex: 0 0 auto; font-size: 20px; }
+.lp-peringatan-hotel p { margin: 3px 0 0; }
+.lp-peringatan-hotel small { display: block; opacity: 0.85; font-size: 0.76rem; }
+
+/* penilaian dokumen pada lembar cek dokumen / verifikasi dokumen: judul + Sesuai / Tidak sesuai, tautan berkas di bawahnya */
+.lp-dk { padding: 10px 14px; border-left: 3px solid transparent; }
+.lp-dk.sesuai { border-left-color: var(--lp-wa); }
+.lp-dk.tidak-sesuai { border-left-color: var(--lp-bahaya); }
+.lp-dk-atas { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lp-dk-atas .lp-dr-teks { flex: 1 1 180px; }
+.lp-dk-berkas { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0 46px; }
+.lp-dk-lihat { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: var(--lp-aksen); font-size: 0.78rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.lp-dk-lihat:hover { text-decoration: underline; color: var(--lp-aksen); }
+.lp-dk-lihat i { font-size: 16px; }

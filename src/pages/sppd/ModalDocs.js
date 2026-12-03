@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
-import { Card, Col, Modal, ModalBody, ModalHeader, Row, Alert } from 'reactstrap';
+import { Alert, Button, Card, Col, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader, Row } from 'reactstrap';
 import MaterialIcon from '@material/react-material-icon';
 import pdfMake from 'pdfmake/build/pdfmake';
 import htmlToPdfmake from 'html-to-pdfmake';
@@ -12,6 +12,9 @@ import { alert } from '../../components/atoms/Toast';
 import logo from '../../assets/images/qrcode/qr-code-logo.png';
 import openSignedPdf from './openSignedPdf';
 import { poles, kakiHalaman } from './polesPdf';
+import { docRincianBiayaPdf } from './rincianBiayaPdf';
+import { barisSerahTerima, docSerahTerima } from './serahTerimaPdf';
+import logoRincianBiaya from '../../assets/images/logos/logo-rincian-biaya.png';
 import useAxios from '../../hooks/useAxios';
 import image from '../../assets/image';
 import rupiah from '../../utils/rupiah';
@@ -31,7 +34,8 @@ pdfMake.fonts = {
 
 // namaUnduh: bila diisi, dokumen langsung dibuat dan diunduh dengan nama file itu, lalu selesaiUnduh dipanggil.
 // jenisUnduh 'ST' = surat tugas (Rekap SPPD), 'biaya' = dokumen perhitungan uang muka (lembar proses KeuanganSppd)
-const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, jenisUnduh }) => {
+// cetakLengkap: dialog untuk admin; memilih dokumen (serah terima, ST, laporan, extend, hotel 30%, pernyataan rill) lalu mencetaknya jadi satu PDF berurutan
+const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, jenisUnduh, cetakLengkap }) => {
   const baseURL = process.env.REACT_APP_FRONTEND;
 
   // selalu berakhiran "/" (di .env lokal tanpa "/" tautan file menjadi http://host:8000sppd/... dan diblokir browser)
@@ -55,6 +59,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
   const qrCodeRef2 = useRef();
   const kindRef = useRef('');
   const unduhJalan = useRef(false);
+  const ambilRef = useRef(null); // bila terisi, dokumen yang dibuat dikirim ke fungsi ini (base64) alih-alih dibuka di tab baru (cetak lengkap)
 
   useEffect(() => {
     if (modalDoc && sppdDetail) {
@@ -67,6 +72,24 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
     }
     console.log(detailSppd);
   }, [modalDoc, sppdDetail]);
+
+  // ---- cetak lengkap (admin): pilihan dokumen, penerima di Divisi Keuangan, dan kemajuan
+  const [infoCetak, setInfoCetak] = useState(null); // { penerima: [], penyerah, penerima_bawaan }
+  const [pilihPenerima, setPilihPenerima] = useState('');
+  const [pilihDok, setPilihDok] = useState({}); // kunci dokumen -> dicetak atau tidak
+  const [prosesCetak, setProsesCetak] = useState({ jalan: false, langkah: '', galat: '', selesai: '' });
+
+  useEffect(() => {
+    if (!cetakLengkap || !modalDoc) return;
+    setProsesCetak({ jalan: false, langkah: '', galat: '', selesai: '' });
+    api
+      .get('dapi/sppd/serah-terima/info')
+      .then((res) => {
+        setInfoCetak(res.data.data);
+        setPilihPenerima(res.data.data?.penerima_bawaan || '');
+      })
+      .catch(() => setInfoCetak({ penerima: [], penyerah: null, penerima_bawaan: null, galat: true }));
+  }, [cetakLengkap, modalDoc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const print = (html, orientationPage, head, foot, lebar, l, t, r, b, ts) => {
     setLoading(false);
@@ -176,7 +199,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       },
     };
     const unduhST = kindRef.current === jenisUnduh && namaUnduh;
-    openSignedPdf(api, pdfMake, docDefinition, sppdDetail?.id, ts, kindRef.current, unduhST ? { namaFile: namaUnduh, selesai: selesaiUnduh } : {});
+    openSignedPdf(api, pdfMake, docDefinition, sppdDetail?.id, ts, kindRef.current, ambilRef.current ? { ambil: ambilRef.current } : unduhST ? { namaFile: namaUnduh, selesai: selesaiUnduh } : {});
   };
 
   const print2 = (html, orientationPage, head, foot, lebar, l, t, r, b, ts, ts2) => {
@@ -284,7 +307,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       },
     };
 
-    openSignedPdf(api, pdfMake, docDefinition, sppdDetail?.id, ts2, kindRef.current);
+    openSignedPdf(api, pdfMake, docDefinition, sppdDetail?.id, ts2, kindRef.current, ambilRef.current ? { ambil: ambilRef.current } : {});
   };
 
   const printST = () => {
@@ -574,7 +597,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
   const printRealisasi = async () => {
     kindRef.current = 'realisasi';
     setLoading(true);
-    setTypeSign('verif_realisasi');
+    setTypeSign('verif_realisasi'); // kode QR dibuat untuk tanda tangan verifikasi realisasi
     if (detailSppd.realisasi) {
       console.log(detailSppd);
 
@@ -613,134 +636,43 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
 
         return `Lampiran ${nomor.join(', ')}`;
       };
-      // rincian per komponen (tiket pergi, pulang, transit, dst.) di bawah nama komponen; kosong bila hanya satu baris tanpa keterangan
-      const rincianTeks = (r, kode) => {
-        const daftar = (r?.rincian?.[kode] || []).filter((x) => Number(x.jumlah) > 0);
-        if (daftar.length < 2 && !daftar.some((x) => x.keterangan)) return '';
-
-        return daftar.map((x) => `<br><span style="font-size:9">- ${x.keterangan || 'Rincian'}: ${rupiah(x.jumlah)}</span>`).join('');
-      };
-
-      const pad = 'margin-top:4px;margin-bottom:5px';
-      // uang makan / uang saku per tanggal: hari berangkat (porsi jam berangkat), hari tengah (100%), hari tiba (porsi jam tiba)
-      const harianTabel = (r) => {
-        const wb = dayjs(r?.rill_wb);
-        const wt = dayjs(r?.rill_wt);
-        const fb = Number(r?.rate_wb);
-        const ft = Number(r?.rate_wt);
-        if (!wb.isValid() || !wt.isValid() || Number.isNaN(fb) || Number.isNaN(ft)) return '';
-        const selisihHari = wt.startOf('day').diff(wb.startOf('day'), 'day');
-        const hari = selisihHari - 1 + fb + ft;
-        if (!(hari > 0)) return '';
-        const tgl = (d) => d.locale('id').format('DD MMM YYYY');
-        const baris = [];
-        if (selisihHari === 0) baris.push([tgl(wb), 'Berangkat & tiba', fb + ft - 1]);
-        else {
-          baris.push([tgl(wb), 'Berangkat', fb]);
-          if (selisihHari > 1) {
-            const n = selisihHari - 1;
-            baris.push([n === 1 ? tgl(wb.add(1, 'day')) : `${tgl(wb.add(1, 'day'))} s.d. ${tgl(wt.subtract(1, 'day'))}`, `${n} hari penuh`, n]);
-          }
-          baris.push([tgl(wt), 'Tiba', ft]);
-        }
-        const sel = (isi, rata, tebal) => `<td style="${pad};text-align:${rata}${tebal ? ';background-color:#eef2f7' : ''}">${tebal ? `<strong>${isi}</strong>` : isi}</td>`;
-        const isi = baris
-          .map(([t, ket, f]) => `<tr>${sel(t, 'left')}${sel(ket, 'left')}${sel(`${Math.round(f * 100)}%`, 'center')}${sel(rupiah((Number(r?.fix_um) * f) / hari), 'right')}${sel(rupiah((Number(r?.fix_us) * f) / hari), 'right')}</tr>`)
-          .join('');
-
-        return `<p style="font-size:9"><strong>Rincian uang makan &amp; uang saku per tanggal</strong></p>
-          <table cellspacing="0" width="100%"><thead><tr>
-            <th style="${pad};width:34%;text-align:left">Tanggal</th><th style="${pad};width:20%;text-align:left">Keterangan</th><th style="${pad};width:10%;text-align:center">Porsi hari</th><th style="${pad};width:18%;text-align:right">Uang Makan</th><th style="${pad};width:18%;text-align:right">Uang Saku</th>
-          </tr></thead><tbody>${isi}<tr>${sel('Total', 'left', true)}${sel('', 'left', true)}${sel(`${Number(hari.toFixed(2))} hari`, 'center', true)}${sel(rupiah(r?.fix_um), 'right', true)}${sel(rupiah(r?.fix_us), 'right', true)}</tr></tbody></table>`;
-      };
-
-      // ---- lembar realisasi: identitas, satu tabel biaya per tujuan, ringkasan biaya, lampiran bukti (halaman baru)
-      const waktu = (w) => dayjs(w).locale('id').format('dddd, DD MMMM YYYY HH:mm');
+      // PDF mengikuti lembar "Rincian" formulir keuangan (rincianBiayaPdf); lampiran bukti ditaruh di halaman sesudahnya.
+      // Nomor lampiran dibentuk lewat bukti() untuk tiap tujuan, urutannya sama seperti sebelumnya.
       const tahan = '{&quot;unbreakable&quot;:true}';
-      const garisBaris = (nama, sumber, jumlah, buktiTeks, tebal) => `<tr>
-              <td style="${pad}${tebal ? ';background-color:#eef2f7' : ''}">${tebal ? `<strong>${nama}</strong>` : nama}</td>
-              <td style="${pad};text-align:center${tebal ? ';background-color:#eef2f7' : ''}">${sumber}</td>
-              <td style="${pad};text-align:right${tebal ? ';background-color:#eef2f7' : ''}">${tebal ? `<strong>${jumlah}</strong>` : jumlah}</td>
-              <td style="${pad};text-align:center${tebal ? ';background-color:#eef2f7' : ''}">${buktiTeks}</td>
-            </tr>`;
-
-      let tets = ``;
-      for (let i = 0; i < rbList?.length; i++) {
-        const r = rbList[i];
-        tets += `<div data-pdfmake="${tahan}">
-          <p><strong>Tujuan ${i + 1} : ${r?.detail_tujuan}</strong><br><span style="font-size:9">${waktu(r?.rill_wb)} (${r.rate_wb * 100}%*) s.d. ${waktu(r?.rill_wt)} (${r.rate_wt * 100}%*)</span></p>
-          <table cellspacing="0" width="100%">
-            <thead>
-              <tr>
-                <th style="${pad};width:38%;text-align:left">Daftar Rincian</th>
-                <th style="${pad};width:14%;text-align:center">Sumber Biaya</th>
-                <th style="${pad};width:26%;text-align:right">Total Biaya</th>
-                <th style="${pad};width:22%;text-align:center">Bukti</th>
-              </tr>
-            </thead>
-            <tbody>
-            ${garisBaris(`Tiket${rincianTeks(r, 'tiket')}`, `${r?.p_tiket}% PEMA`, rupiah(r?.rill_tiket), bukti(r, 'tiket', 'Tiket Pesawat'))}
-            ${garisBaris('Uang Makan', `${r?.p_um}% PEMA`, rupiah(r?.fix_um), '-')}
-            ${garisBaris('Transportasi Lokal', `${r?.p_tl}% PEMA`, rupiah(r?.fix_tr), bukti(r, 't_lokal', 'Transport Lokal'))}
-            ${garisBaris('Uang Saku', `${r?.p_us}% PEMA`, rupiah(r?.fix_us), '-')}
-            ${garisBaris(`Hotel${rincianTeks(r, 'hotel')}`, `${r?.p_hotel}% PEMA`, rupiah(r?.rill_hotel), bukti(r, 'hotel', 'Bill Hotel'))}
-            ${garisBaris(`Uang BBM${rincianTeks(r, 'bbm')}`, '100% PEMA', rupiah(r?.rill_bbm), bukti(r, 'bbm', 'BBM'))}
-            ${garisBaris(`Transportasi Umum${rincianTeks(r, 't_umum')}`, '100% PEMA', rupiah(r?.rill_t_umum), bukti(r, 't_umum', 'Transport Umum'))}
-            ${garisBaris('Total Biaya', '', rupiah(r?.jumlah_rill), '', true)}
-            </tbody>
-          </table>
-          ${harianTabel(r)}
-        </div>`;
+      rbList.forEach((r) => {
+        bukti(r, 'tiket', 'Tiket Pesawat');
+        bukti(r, 't_lokal', 'Transport Lokal');
+        bukti(r, 'hotel', 'Bill Hotel');
+        bukti(r, 'bbm', 'BBM');
+        bukti(r, 't_umum', 'Transport Umum');
+      });
+      const lampiranHtml = `${lampiran.length ? `<p data-pdfmake="{&quot;pageBreak&quot;:&quot;before&quot;}" style="text-align:center;"><strong style="text-decoration:underline">LAMPIRAN BUKTI</strong><br><span style="font-size:9">Nomor SPPD : ${detailSppd?.nomor_sppd.replaceAll('ST', 'SPPD')}</span></p>${lampiran.map((l) => `<div data-pdfmake="${tahan}"><p><strong>Lampiran ${l.no}</strong> - ${l.label}<br><span style="font-size:9">Tujuan : ${l.tujuan}</span></p>${l.b64 ? `<img src="${l.b64}" style="width:320px" />` : `<p>Berkas PDF: <a href="${urlBerkas(l.path)}">${l.path.split('/').pop()}</a></p>`}<br></div>`).join('')}` : ''}`;
+      const lampiranContent = lampiranHtml.trim()
+        ? [htmlToPdfmake(lampiranHtml, { defaultStyles: { p: { margin: [0, 3, 0, 3] }, table: { margin: [0, 0, 0, 0], width: '100%' } }, tableAutoSize: true })]
+        : [];
+      const logoPdf = await new Promise((selesai) => {
+        fetch(logoRincianBiaya)
+          .then((r) => r.blob())
+          .then((blob) => {
+            const baca = new FileReader();
+            baca.onload = () => selesai(baca.result);
+            baca.readAsDataURL(blob);
+          });
+      });
+      const orang = (tipe) => ({ nama: ambilTtd(tipe)?.first_name, jabatan: ambilTtd(tipe)?.position_name });
+      // kode QR TTE seperti dokumen lama: berlaku bila langkah verifikasi realisasi sudah disetujui, selain itu placeholder.
+      // Kode QR dirender tersembunyi dan baru menyesuaikan jenis tanda tangan setelah state diperbarui, jadi diberi jeda dulu.
+      await new Promise((selesai) => {
+        setTimeout(selesai, 1200);
+      });
+      let qrVerifikasi = image.placeholder;
+      if (ambilTtd('verif_realisasi')?.status === 'approve' && qrCodeRef.current) {
+        const kanvas = qrCodeRef.current.querySelector('canvas');
+        if (kanvas) qrVerifikasi = kanvas.toDataURL();
       }
-
-      const selisih = (detailSppd?.rill_biaya) - (detailSppd?.uang_muka) - (detailSppd?.rill_tiket);
-      const identitas = (label, isi) => `<tr><td style="${pad};width:32%">${label}</td><td style="${pad};width:68%">: ${isi ?? '-'}</td></tr>`;
-
-      const html = `<p style="text-align:center;"><strong style="text-decoration:underline">DAFTAR RINCIAN BIAYA AKTUAL</strong><br>Nomor SPPD : ${detailSppd?.nomor_sppd.replaceAll(
-        'ST',
-        'SPPD',
-      )}</p><br>
-
-        <table cellpadding="5" cellspacing="0" width="100%">
-          <tbody>
-            ${identitas('ID Karyawan', detailSppd?.employe_id)}
-            ${identitas('Nama Yang Melakukan Perjalanan Dinas', detailSppd?.nama)}
-            ${identitas('Jabatan', detailSppd?.jabatan)}
-            ${identitas('Golongan / Rate', detailSppd?.golongan)}
-          </tbody>
-        </table>
-
-        ${tets}
-
-        <div data-pdfmake="${tahan}">
-          <p><strong>Ringkasan Biaya</strong></p>
-          <table cellpadding="4" cellspacing="0" width="100%">
-            <tbody>
-              <tr><td style="${pad};width:74%">Total Aktual Biaya</td><td style="${pad};width:26%;text-align:right">${rupiah(detailSppd?.rill_biaya)}</td></tr>
-              <tr><td style="${pad}">Bayar Vendor Tiket</td><td style="${pad};text-align:right">${rupiah(detailSppd?.rill_tiket)}</td></tr>
-              <tr><td style="${pad}">Total Uang Muka</td><td style="${pad};text-align:right">${rupiah(detailSppd?.uang_muka)}</td></tr>
-              <tr><td style="${pad};background-color:#eef2f7"><strong>Total Selisih Biaya</strong></td><td style="${pad};text-align:right;background-color:#eef2f7"><strong style="color:${selisih < 0 ? 'red' : 'green'}">${rupiah(selisih)}</strong></td></tr>
-            </tbody>
-          </table>
-        </div>
-        <br>
-        ${lampiran.length ? `<p data-pdfmake="{&quot;pageBreak&quot;:&quot;before&quot;}" style="text-align:center;"><strong style="text-decoration:underline">LAMPIRAN BUKTI</strong><br><span style="font-size:9">Nomor SPPD : ${detailSppd?.nomor_sppd.replaceAll('ST', 'SPPD')}</span></p>${lampiran.map((l) => `<div data-pdfmake="${tahan}"><p><strong>Lampiran ${l.no}</strong> - ${l.label}<br><span style="font-size:9">Tujuan : ${l.tujuan}</span></p>${l.b64 ? `<img src="${l.b64}" style="width:320px" />` : `<p>Berkas PDF: <a href="${urlBerkas(l.path)}">${l.path.split('/').pop()}</a></p>`}<br></div>`).join('')}` : ''}
-
-        `;
-      setTimeout(() => {
-        print(
-          html,
-          'landscape',
-          image.headSurat2,
-          image.footSurat2,
-          '860',
-          60,
-          70,
-          60,
-          80,
-          'verif_realisasi',
-        );
-      }, 2000);
+      const docDefinition = docRincianBiayaPdf({ ...detailSppd, realisasi_biaya: rbList }, logoPdf, { verifikasi: orang('verif_realisasi'), qrVerifikasi, tanggal: ambilTtd('verif_realisasi')?.status === 'approve' ? ambilTtd('verif_realisasi')?.updated_at : undefined }, lampiranContent);
+      setLoading(false);
+      openSignedPdf(api, pdfMake, docDefinition, detailSppd?.id, 'verif_realisasi', kindRef.current);
     } else {
       alert('error', 'Data Realisasi Belum Ada');
       setLoading(false);
@@ -799,93 +731,6 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       );
     }, 2000);
 
-  };
-
-  const printChecklist = () => {
-    kindRef.current = 'checklist';
-    console.log(detailSppd);
-    setLoading(true);
-    setTypeSign('verif_realisasi');
-    if (detailSppd.realisasi_status) {
-      let tets = ``;
-      for (let i = 0; i < detailSppd?.check_doc?.length; i++) {
-        tets += ` <tr>
-              <td style="margin-bottom:5px; margin-top:4px;">${i + 1}</td>
-              <td style="margin-bottom:5px; margin-top:4px;">${detailSppd?.check_doc[i].doc_name
-          }</td>
-               <td style="margin-bottom:5px; margin-top:4px;text-align:center">${detailSppd?.check_doc[i].status === 1 ? 'Ada' : 'Tidak Ada'
-          }</td>
-            </tr>`;
-      }
-      const html = `<p style="text-align:center;"><strong style="text-decoration:underline">DAFTAR RINCIAN BUKTI PENDUKUNG PERJALANAN DINAS</strong><br>Nomor SPPD : ${detailSppd?.nomor_sppd.replaceAll(
-        'ST',
-        'SPPD',
-      )}</p><br>
-
-
-      <table cellpadding="5" cellspacing="0" width="100%" >
-        <tbody>
-          <tr>
-            <td style="width:50%;margin-bottom:5px; margin-top:4px; border-right:none">Internal / Eksternal</td </td>
-            <td style="width:50%;margin-bottom:5px; margin-top:4px;border-left:none" >: ${detailSppd?.pihak_name
-        }</td>
-          </tr>
-          <tr>
-            <td style="width:50%;margin-bottom:5px; margin-top:4px; border-right:none">ID Karyawan</td </td>
-            <td style="width:50%;margin-bottom:5px; margin-top:4px;border-left:none" >: ${detailSppd?.employe_id
-        }</td>
-          </tr>
-          <tr>
-            <td style="width:50%;margin-bottom:5px; margin-top:4px; border-right:none">Nama Yang Melakukan Perjalanan Dinas</td </td>
-            <td style="width:50%;margin-bottom:5px; margin-top:4px;border-left:none" >: ${detailSppd?.nama
-        }</td>
-          </tr>
-          <tr>
-            <td style="width:50%;margin-bottom:5px; margin-top:4px; border-right:none">Jabatan</td </td>
-            <td style="width:50%;margin-bottom:5px; margin-top:4px;border-left:none" >: ${detailSppd?.jabatan
-        }</td>
-          </tr>
-
-        </tbody>
-      </table>
-
-    <table cellpadding="5" cellspacing="0" width="100%" >
-    <thead>
-      <tr>
-            <th style="width:5% ;margin-bottom:5px; margin-top:4px;">No</th>
-            <th style="width:80% ;margin-bottom:5px; margin-top:4px;">Nama Dokumen</th>
-            <th style="width:15% ;margin-bottom:5px; margin-top:4px; text-align:center">Kelengkapan</th>
-      </tr>
-    </thead>
-    <tbody>
-           ${tets}
-    </tbody>
-    </table>
-      <p>Dokumen ini Disajikan oleh\t\t\t\t\t: <strong>${detailSppd?.realisasi?.submitter_name
-        }</strong><br> Direview oleh \t\t\t\t\t\t\t\t\t\t\t\t: <strong>${detailSppd?.approval?.filter((f) => f.type === 'check_document')[0]?.status === 'approve'
-          ? detailSppd?.approval?.filter((f) => f.type === 'check_document')[0]?.first_name
-          : '-'
-        }</strong></p>
-
-      `;
-      setTimeout(() => {
-        print(
-          html,
-          'potrait',
-          image.headSurat,
-          image.footSurat,
-          '595',
-          60,
-          80,
-          60,
-          80,
-          'verif_document',
-        );
-      }, 2000);
-    } else {
-      alert('error', 'Data Realisasi Belum Ada');
-      setLoading(false);
-    }
   };
 
   const printBiaya = () => {
@@ -1179,6 +1024,114 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
     }, 2000);
   };
 
+  // ---- cetak lengkap: urutan dokumen mengikuti permintaan; dokumen yang tidak ada pada SPPD ini tidak bisa dipilih
+  const daftarCetak = () => {
+    const tujuan = detailSppd?.tujuan_sppd || [];
+    const extend = (detailSppd?.ekstend || []).filter((x) => x.status_approval !== 'dibatalkan');
+    const adaRill = (detailSppd?.realisasi_biaya || []).some((r) => (r.rincian?.pernyataan || []).some((b) => b.bukti));
+
+    return [
+      { kunci: 'serah', label: 'Serah terima dokumen', ada: true },
+      { kunci: 'st', label: 'Surat Tugas (ST)', ada: true },
+      { kunci: 'laporan', label: 'Laporan kegiatan dan foto', ada: !!detailSppd?.realisasi?.doc_file },
+      { kunci: 'extend', label: extend.length > 1 ? `Surat penambahan hari / extend (${extend.length})` : 'Surat penambahan hari / extend', ada: extend.length > 0 },
+      { kunci: 'hotel30', label: 'Surat permohonan hotel 30%', ada: tujuan.some((t) => t.tigapuluh) },
+      { kunci: 'rill', label: 'Surat pernyataan rill', ada: adaRill },
+    ];
+  };
+
+  // semua dokumen yang ada terpilih sebagai bawaan begitu detail SPPD termuat
+  useEffect(() => {
+    if (cetakLengkap && modalDoc && detailSppd) setPilihDok(Object.fromEntries(daftarCetak().map((d) => [d.kunci, d.ada])));
+  }, [cetakLengkap, modalDoc, detailSppd]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // jalankan salah satu fungsi cetak di atas, tetapi PDF-nya diambil (base64) dan tidak dibuka di tab baru
+  const ambilDokumen = (jalankan) =>
+    new Promise((selesai, gagal) => {
+      const batas = setTimeout(() => {
+        ambilRef.current = null;
+        gagal(new Error('Dokumen terlalu lama dibuat.'));
+      }, 90000);
+      ambilRef.current = (b64) => {
+        clearTimeout(batas);
+        ambilRef.current = null;
+        selesai(b64);
+      };
+      jalankan();
+    });
+
+  const cetakLengkapJalan = async () => {
+    const daftar = daftarCetak().filter((d) => d.ada && pilihDok[d.kunci]);
+    if (daftar.length === 0) {
+      alert('error', 'Pilih minimal satu dokumen untuk dicetak.');
+      return;
+    }
+    const penerima = (infoCetak?.penerima || []).find((x) => x.employe_id === pilihPenerima);
+    if (daftar.some((d) => d.kunci === 'serah') && !penerima) {
+      alert('error', 'Pilih yang menerima di Divisi Keuangan terlebih dahulu.');
+      return;
+    }
+    // tab dibuka sekarang (saat tombol ditekan) supaya tidak diblokir peramban; isinya diisi setelah semua dokumen siap
+    const jendela = window.open('', '_blank');
+    const hasil = [];
+    const ikut = [];
+    const lewat = [];
+    const kabar = (langkah) => setProsesCetak({ jalan: true, langkah, galat: '', selesai: '' });
+    try {
+      kabar('Menyiapkan dokumen...');
+      const butuhBerkas = daftar.some((d) => d.kunci === 'laporan' || d.kunci === 'rill');
+      const berkas = butuhBerkas ? (await api.get(`dapi/sppd/pengajuan/${detailSppd.id}/berkas-cetak`)).data.data || {} : {};
+      const dariBerkas = (b, nama) => {
+        if (b?.b64) {
+          hasil.push({ tipe: b.tipe, b64: b.b64, nama: b.nama });
+          ikut.push(nama);
+        } else lewat.push(`${nama}${b?.dilewati ? ` (${b.dilewati})` : ' (berkas tidak ditemukan)'}`);
+      };
+      for (let i = 0; i < daftar.length; i += 1) {
+        const d = daftar[i];
+        kabar(`Menyiapkan ${d.label} (${i + 1}/${daftar.length})...`);
+        if (d.kunci === 'serah') {
+          const def = docSerahTerima({ detail: detailSppd, baris: barisSerahTerima(detailSppd), penyerah: infoCetak?.penyerah, penerima });
+          // eslint-disable-next-line no-await-in-loop
+          const b64 = await new Promise((ok) => {
+            pdfMake.createPdf(def).getBase64(ok);
+          });
+          hasil.push({ tipe: 'application/pdf', b64, nama: 'serah-terima' });
+          ikut.push(d.label);
+        } else if (d.kunci === 'st') {
+          // eslint-disable-next-line no-await-in-loop
+          hasil.push({ tipe: 'application/pdf', b64: await ambilDokumen(printST), nama: 'st' });
+          ikut.push(d.label);
+        } else if (d.kunci === 'laporan') dariBerkas(berkas.laporan, d.label);
+        else if (d.kunci === 'extend') {
+          const daftarExtend = (detailSppd?.ekstend || []).filter((x) => x.status_approval !== 'dibatalkan');
+          for (let n = 0; n < daftarExtend.length; n += 1) {
+            // eslint-disable-next-line no-await-in-loop
+            hasil.push({ tipe: 'application/pdf', b64: await ambilDokumen(() => printekstend(daftarExtend[n])), nama: `extend-${n + 1}` });
+          }
+          ikut.push(d.label);
+        } else if (d.kunci === 'hotel30') {
+          // eslint-disable-next-line no-await-in-loop
+          hasil.push({ tipe: 'application/pdf', b64: await ambilDokumen(printHotelTigap), nama: 'hotel30' });
+          ikut.push(d.label);
+        } else if (d.kunci === 'rill') dariBerkas(berkas.pernyataan, d.label);
+      }
+      if (hasil.length === 0) throw new Error('Tidak ada dokumen yang dapat digabung.');
+      kabar('Menggabungkan dokumen...');
+      const { default: gabungkanPdf } = await import('./gabungPdf');
+      const gabung = await gabungkanPdf(hasil);
+      const url = URL.createObjectURL(new Blob([gabung], { type: 'application/pdf' }));
+      if (jendela && !jendela.closed) jendela.location.href = url;
+      else window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+      setProsesCetak({ jalan: false, langkah: '', galat: '', selesai: `Terbuka di tab baru: ${ikut.join(', ')}.${lewat.length ? ` Dilewati: ${lewat.join('; ')}.` : ''}` });
+    } catch (e) {
+      if (jendela && !jendela.closed) jendela.close();
+      setLoading(false);
+      setProsesCetak({ jalan: false, langkah: '', galat: e?.response?.data?.message || e?.message || 'Dokumen gagal dibuat.', selesai: '' });
+    }
+  };
+
   // mode unduh (Rekap SPPD / lembar proses Keuangan): begitu detail SPPD termuat, dokumennya dibuat dan diunduh otomatis satu kali
   useEffect(() => {
     if (!modalDoc || !namaUnduh) {
@@ -1222,6 +1175,78 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
           </div>
       </>
   );
+
+  // mode cetak lengkap (admin): pilih dokumen dan penerima, lalu cetak jadi satu PDF berurutan
+  if (cetakLengkap) {
+    const daftar = daftarCetak();
+    const tutup = prosesCetak.jalan ? undefined : toggleDoc;
+
+    return (
+      <>
+        <Modal isOpen={modalDoc} toggle={tutup} centered>
+          <ModalHeader toggle={tutup}>Cetak Dokumen Lengkap</ModalHeader>
+          <ModalBody>
+            {!detailSppd ? (
+              <Alert color="info">Memuat data SPPD . . .</Alert>
+            ) : (
+              <>
+                <p className="small text-muted">
+                  SPPD <b>{detailSppd?.nomor_sppd}</b> a.n. {detailSppd?.nama}. Dokumen yang dicentang dicetak sebagai <b>satu PDF</b> menurut urutan di bawah dan langsung terbuka di tab baru.
+                </p>
+                <FormGroup tag="fieldset" className="mb-3">
+                  {daftar.map((d, i) => (
+                    <FormGroup check key={d.kunci} className="mb-1">
+                      <Input type="checkbox" id={`cl-${d.kunci}`} disabled={!d.ada || prosesCetak.jalan} checked={!!pilihDok[d.kunci] && d.ada} onChange={(e) => setPilihDok((lama) => ({ ...lama, [d.kunci]: e.target.checked }))} />
+                      <Label check for={`cl-${d.kunci}`} className={d.ada ? '' : 'text-muted'}>
+                        {i + 1}. {d.label}
+                        {d.ada ? '' : ' (tidak ada pada SPPD ini)'}
+                      </Label>
+                    </FormGroup>
+                  ))}
+                </FormGroup>
+                {pilihDok.serah ? (
+                  <>
+                    <FormGroup className="mb-2">
+                      <Label for="cl-penyerah" className="small mb-1">
+                        Yang menyerahkan
+                      </Label>
+                      <Input id="cl-penyerah" bsSize="sm" readOnly value={infoCetak?.penyerah ? `${infoCetak.penyerah.nama}${infoCetak.penyerah.jabatan ? `, ${infoCetak.penyerah.jabatan}` : ''}` : ''} />
+                    </FormGroup>
+                    <FormGroup className="mb-2">
+                      <Label for="cl-penerima" className="small mb-1">
+                        Yang menerima (Divisi Keuangan)
+                      </Label>
+                      <Input id="cl-penerima" type="select" bsSize="sm" disabled={prosesCetak.jalan} value={pilihPenerima} onChange={(e) => setPilihPenerima(e.target.value)}>
+                        <option value="">- pilih penerima -</option>
+                        {(infoCetak?.penerima || []).map((x) => (
+                          <option key={x.employe_id} value={x.employe_id}>
+                            {x.nama} - {x.jabatan}
+                          </option>
+                        ))}
+                      </Input>
+                      {infoCetak?.galat ? <small className="text-danger">Daftar Divisi Keuangan gagal dimuat.</small> : null}
+                    </FormGroup>
+                  </>
+                ) : null}
+                {prosesCetak.jalan ? <Alert color="success">{prosesCetak.langkah || 'Memproses...'}</Alert> : null}
+                {prosesCetak.galat ? <Alert color="danger">{prosesCetak.galat}</Alert> : null}
+                {prosesCetak.selesai ? <Alert color="info">{prosesCetak.selesai}</Alert> : null}
+              </>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button color="secondary" outline disabled={prosesCetak.jalan} onClick={toggleDoc}>
+              Tutup
+            </Button>
+            <Button color="primary" disabled={!detailSppd || prosesCetak.jalan} onClick={cetakLengkapJalan}>
+              {prosesCetak.jalan ? 'Memproses...' : 'Cetak'}
+            </Button>
+          </ModalFooter>
+        </Modal>
+        {qrBlok}
+      </>
+    );
+  }
 
   // mode unduh ST: tanpa membuka jendela modal, hanya kode QR tersembunyi yang dibutuhkan pembuat PDF
   if (namaUnduh) {
@@ -1304,20 +1329,6 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
               </Col>
 
               <Col sm={6} md={3} className="mt-3">
-                <Card
-                  className="  mx-sm-1 p-3 col-card border border-dark"
-                  onClick={detailSppd ? printChecklist : null}
-                >
-                  <Card className=" bg-info my-card border shadow text-light p-3">
-                    <MaterialIcon icon="description" />
-                  </Card>
-                  <div className="text-center mt-3">
-                    <h4 className="text-info">Cheklist</h4>
-                  </div>
-                </Card>
-              </Col>
-
-              <Col sm={6} md={3} className="mt-3">
                 <a
                   href={`${baseURL1}sppd/${detailSppd?.realisasi?.doc_file}`}
                   target="_blank"
@@ -1333,6 +1344,26 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
                   </Card>
                 </a>
               </Col>
+
+              {/* daftar rincian pengeluaran riil (surat pernyataan rill): unggahan manual atau versi bertanda tangan digital */}
+              {(detailSppd?.realisasi_biaya || []).map((x) => x.rincian?.pernyataan?.[0]?.bukti).find(Boolean) ? (
+                <Col sm={6} md={3} className="mt-3">
+                  <a
+                    href={`${baseURL1}sppd/${(detailSppd?.realisasi_biaya || []).map((x) => x.rincian?.pernyataan?.[0]?.bukti).find(Boolean)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Card className="  mx-sm-1 p-3 col-card border border-success">
+                      <Card className=" bg-success my-card border shadow text-light p-3">
+                        <MaterialIcon icon="description" />
+                      </Card>
+                      <div className="text-center mt-3">
+                        <h4 className="text-success">Pernyataan Rill</h4>
+                      </div>
+                    </Card>
+                  </a>
+                </Col>
+              ) : null}
             </>
           ) : null}
 
@@ -1497,12 +1528,14 @@ ModalDocs.propTypes = {
   namaUnduh: PropTypes.string,
   selesaiUnduh: PropTypes.func,
   jenisUnduh: PropTypes.string,
+  cetakLengkap: PropTypes.bool,
 };
 
 ModalDocs.defaultProps = {
   namaUnduh: '',
   selesaiUnduh: undefined,
   jenisUnduh: 'ST',
+  cetakLengkap: false,
 };
 
 export default ModalDocs;

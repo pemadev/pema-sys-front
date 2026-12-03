@@ -11,6 +11,7 @@ import HorizontalHeader from './header/HorizontalHeader';
 import HorizontalSidebar from './sidebars/horizontal/HorizontalSidebar';
 import NotificationP from './notification/NotificationP';
 import ChatWidget from '../components/chat/ChatWidget';
+import AgenAi from '../components/agenai/AgenAi';
 import PengingatKeamanan from '../components/PengingatKeamanan';
 
 const FullLayout = () => {
@@ -45,6 +46,7 @@ const FullLayout = () => {
             {/********Middle Content**********/}
             <NotificationP />
             <ChatWidget />
+            <AgenAi />
             <PengingatKeamanan />
             <Container fluid className="p-4 boxContainer">
               <div className={isFixedSidebar && LayoutHorizontal ? 'HsidebarFixed' : ''}>

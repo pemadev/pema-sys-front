@@ -35,6 +35,7 @@ const SAsset = Loadable(lazy(() => import('../pages/asset/Scan')));
 const Verification = Loadable(lazy(() => import('../pages/Verif/Verification')));
 const SignDocument = Loadable(lazy(() => import('../pages/docusign/SignDocument')));
 const PersetujuanHotel30 = Loadable(lazy(() => import('../pages/sppd/PersetujuanHotel30')));
+const PersetujuanRill = Loadable(lazy(() => import('../pages/sppd/PersetujuanRill')));
 const VerifyDocument = Loadable(lazy(() => import('../pages/docusign/VerifyDocument')));
 const StatusAgenda = Loadable(lazy(() => import('../pages/adm/StatusAgenda')));
 /***** Verification****/
@@ -497,6 +498,11 @@ const ThemeRoutes = [
     path: '/sppd/hotel30/:token',
     name: 'Persetujuan Hotel 30%',
     element: <PersetujuanHotel30 />,
+  },
+  {
+    path: '/sppd/rill/:token',
+    name: 'Tanda Tangan Rincian Pengeluaran Riil',
+    element: <PersetujuanRill />,
   },
   {
     path: '/docusign/verify/:uuid',

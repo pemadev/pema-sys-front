@@ -1,0 +1,137 @@
+/* kelompok SPPD pada tab Pengajuan: tab teks minimalis dengan garis bawah dan jumlah kecil */
+.gp-tab {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin-bottom: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gp-tab::-webkit-scrollbar {
+  display: none;
+}
+.gp-singkat {
+  display: none;
+}
+.gp-item {
+  --gp-warna: #6c757d;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid var(--pro-garis, rgba(0, 0, 0, 0.12));
+  background: transparent;
+  color: var(--pro-teks-lembut, #5b6472);
+  font-size: 0.85rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.gp-item:hover:not(.aktif) {
+  color: var(--pro-teks, #1d2430);
+}
+.gp-item.aktif {
+  border-bottom-color: var(--gp-warna);
+  color: var(--pro-teks, #1d2430);
+  font-weight: 600;
+}
+.gp-item:focus-visible {
+  outline: 2px solid var(--gp-warna);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+.gp-angka {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--pro-latar-hover, rgba(0, 0, 0, 0.06));
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+.gp-item.aktif .gp-angka {
+  background: var(--gp-warna);
+  color: #fff;
+}
+.gp-item.semua { --gp-warna: #1d2430; }
+.gp-item.menunggu { --gp-warna: #d98a00; }
+.gp-item.approved { --gp-warna: #1f9d55; }
+.gp-item.ditolak { --gp-warna: #d92d20; }
+.gp-item.realisasi { --gp-warna: #2a6fdb; }
+.gp-item.realisasi_ditolak { --gp-warna: #c2410c; }
+.gp-item.selesai { --gp-warna: #0f8b8d; }
+.gp-item.void { --gp-warna: #5b6472; }
+
+/* satu baris di semua ukuran: label singkat dipakai di bawah 1200px, huruf dan jarak makin rapat di layar kecil */
+@media (max-width: 1199.98px) {
+  .gp-penuh {
+    display: none;
+  }
+  .gp-singkat {
+    display: inline;
+  }
+  .gp-item {
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+}
+
+/* HP: bila masih melebihi lebar layar, geser ke samping; tepi memudar sebagai penanda */
+@media (max-width: 575.98px) {
+  .gp-tab {
+    margin-left: -4px;
+    margin-right: -4px;
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%);
+  }
+  .gp-item {
+    scroll-snap-align: center;
+    padding: 9px 9px;
+    font-size: 0.8rem;
+  }
+}
+
+/* anak dari tab Sudah di-approve: pilihan kecil di bawah deretan tab */
+.gp-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 0 14px;
+}
+.gp-sub button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--pro-garis, rgba(0, 0, 0, 0.12));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pro-teks-lembut, #5b6472);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.gp-sub button:hover:not(.aktif) {
+  color: var(--pro-teks, #1d2430);
+  border-color: #1f9d55;
+}
+.gp-sub button.aktif {
+  border-color: #1f9d55;
+  background: rgba(31, 157, 85, 0.1);
+  color: var(--pro-teks, #1d2430);
+  font-weight: 600;
+}
+.gp-sub .gp-angka {
+  line-height: 18px;
+  min-width: 20px;
+}
+.gp-sub button.aktif .gp-angka {
+  background: #1f9d55;
+  color: #fff;
+}

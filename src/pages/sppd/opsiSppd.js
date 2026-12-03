@@ -14,8 +14,9 @@ export const OPSI_HOTEL = [
   { key: 'tidak', label: 'Tidak menginap', singkat: 'Tidak menginap', ket: 'Tidak ada biaya hotel pada perkiraan biaya maupun uang muka.' },
 ];
 
-// transport_lokal: mandiri = dibayar sendiri, vendor = memakai vendor (tidak termasuk uang muka)
+// transport_lokal: mandiri = dibayar sendiri, vendor = memakai vendor, kantor = kendaraan kantor (vendor dan kantor tidak termasuk uang muka)
 export const OPSI_TRANSPORT = [
-  { key: 'mandiri', label: 'Mandiri', ket: 'Biaya transportasi lokal termasuk dalam uang muka.' },
-  { key: 'vendor', label: 'Menggunakan vendor', ket: 'Biaya transportasi lokal tidak termasuk dalam uang muka.' },
+  { key: 'mandiri', label: 'Mandiri', singkat: 'Mandiri', ket: 'Biaya transportasi lokal termasuk dalam uang muka.' },
+  { key: 'vendor', label: 'Menggunakan vendor', singkat: 'Vendor', ket: 'Biaya transportasi lokal tidak termasuk dalam uang muka.' },
+  { key: 'kantor', label: 'Menggunakan kendaraan kantor', singkat: 'Kendaraan kantor', ket: 'Memakai kendaraan kantor: biaya transportasi lokal tidak dihitung pada perkiraan biaya maupun uang muka.' },
 ];

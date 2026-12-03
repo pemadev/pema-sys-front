@@ -172,6 +172,35 @@ const Verification = () => {
                   </div>
                 )}
               </div>
+              {data?.penanda_tangan?.length > 0 && (
+                <div className="spda-status-container" style={{ textAlign: 'left', marginTop: 12 }}>
+                  <small className="d-block text-muted fw-semibold mb-1">PENANDA TANGAN DOKUMEN</small>
+                  {data.penanda_tangan.map((p) => (
+                    <div key={p.peran} style={{ marginBottom: 8 }}>
+                      <b>{p.peran}</b>: {p.nama}
+                      {p.jabatan ? ` (${p.jabatan})` : ''}
+                      <br />
+                      <small className="text-muted">
+                        {p.status === 'approve'
+                          ? `Ditandatangani${p.waktu ? ` ${dayjs(p.waktu).locale('id').format('DD MMMM YYYY HH:mm')}` : ''}${p.kode ? ` · Kode TTE ${p.kode}` : ' · melalui tautan email'}`
+                          : p.status
+                          ? 'Ditolak'
+                          : 'Menunggu tanda tangan'}
+                      </small>
+                    </div>
+                  ))}
+                  <small className={data.pdf_bertanda_tangan ? 'text-success fw-semibold' : 'text-danger fw-semibold'}>
+                    Tanda tangan digital pada file PDF: {data.pdf_bertanda_tangan ? 'ditemukan' : 'tidak ditemukan'}
+                  </small>
+                  {data.berkas ? (
+                    <div style={{ marginTop: 8 }}>
+                      <a href={`${`${process.env.REACT_APP_BASEURL || ''}`.replace(/\/+$/, '')}/sppd/${data.berkas}`} target="_blank" rel="noreferrer">
+                        Lihat dokumen
+                      </a>
+                    </div>
+                  ) : null}
+                </div>
+              )}
               {data?.original_hash && (
                 <div className="spda-status-container" style={{ textAlign: 'left', marginTop: 12 }}>
                   <small className="d-block text-muted fw-semibold mb-1">HASH SHA-256 DOKUMEN ASLI</small>

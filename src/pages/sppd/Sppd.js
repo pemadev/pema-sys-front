@@ -73,6 +73,8 @@ const Sppd = () => {
   tabAktifRef.current = value;
   // sub-daftar pada tab PENGAJUAN: 'saya' (yang saya ajukan, default) atau 'tim' (diajukan tim satu divisi)
   const [subPengajuan, setSubPengajuan] = useState('saya');
+  // kelompok pada tab PENGAJUAN: semua (default) | menunggu | approved | ditolak | realisasi | realisasi_ditolak | selesai | void (sama untuk 'saya' dan 'tim')
+  const [grupPengajuan, setGrupPengajuan] = useState('semua');
   const [editForm, setEditForm] = useState(false);
   const [sppdForm, setSppdForm] = useState(false);
   const [wannaEdit, setWannaEdit] = useState(false);
@@ -92,6 +94,7 @@ const Sppd = () => {
 
   // modalDoc
   const [modalDoc, setModalDoc] = useState(false);
+  const [cetakRow, setCetakRow] = useState(null); // SPPD yang dokumen lengkapnya akan dicetak (admin)
 
   // modalRealisasi
   const [modalRe, setModalRe] = useState(false);
@@ -182,7 +185,12 @@ const Sppd = () => {
     setModalR(!modalR);
   };
 
-  const toggleDoc = (row) => {
+  const toggleDoc = (row, mode) => {
+    // aksi "Cetak Doc" admin: dialog pilihan dokumen dan penerima, bukan halaman Docs biasa
+    if (mode === 'lengkap') {
+      setCetakRow(row);
+      return;
+    }
     if (modalDoc === false) {
       setSppdDetail(row);
     } else {
@@ -422,12 +430,30 @@ const Sppd = () => {
         enabled: !!auth?.user.roles.includes('AdminSPPD'),
         queryFn: () => api.get(`dapi/sppd/pengajuan`).then((res) => res.data.data),
       },
+      {
+        queryKey: ['list-pengajuan', 12],
+        // riwayat persetujuan saya: menentukan apakah tab PERSETUJUAN SPPD perlu ditampilkan
+        queryFn: () => api.get(`dapi/sppd/pengajuan?ref=approved_by`).then((res) => res.data.data),
+      },
     ],
   });
+
+  // tab PERSETUJUAN SPPD tampil secara bawaan (juga saat datanya masih dimuat) dan baru disembunyikan setelah terbukti kosong:
+  // tidak ada SPPD menunggu persetujuan dan tidak pernah menyetujui
+  const persetujuanSiap = re[9].isFetched && re[12].isFetched;
+  const tampilPersetujuan = !persetujuanSiap || (re[9].data || []).length > 0 || (re[12].data || []).length > 0;
+
+  // tab Persetujuan tersembunyi (mis. dibuka lewat tautan #3): pindah ke tab awal
+  useEffect(() => {
+    if (value === '3' && persetujuanSiap && !tampilPersetujuan) {
+      setValue(auth?.user.roles.includes('AdminSPPD') ? '1' : '2');
+    }
+  }, [value, persetujuanSiap, tampilPersetujuan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refetchNumber = () => {
     re[8].refetch();
     re[9].refetch();
+    re[12].refetch();
     if (auth?.user.roles.includes('UmumSppd') || auth?.user.roles.includes('KeuanganSppd')) re[10].refetch();
     if (auth?.user.roles.includes('AdminSPPD')) re[11].refetch();
   };
@@ -521,6 +547,20 @@ const Sppd = () => {
         const { unduhTabelBiaya } = await import('./dokumenKeuangan');
         await unduhTabelBiaya({ sppd: detailSppd, ringkasan, data: res.data.data, ekstend: !!detailSppd.mode_ekstend, unit });
       }
+    } catch (err) {
+      alert('error', err?.response?.data?.message || err.message || 'Gagal membuat dokumen');
+    } finally {
+      setMenyiapkanDokumen('');
+    }
+  };
+  // dokumen Excel "Daftar Rincian Biaya Perjalanan Dinas" (templat formulir keuangan) untuk lembar proses realisasi
+  const unduhRincianDinasExcel = async () => {
+    if (!detailSppd || menyiapkanDokumen) return;
+    setMenyiapkanDokumen('rincian');
+    try {
+      const [rincian, dokumen] = await Promise.all([api.get(`dapi/sppd/pengajuan/${detailSppd.id}`), api.get(`dapi/sppd/pengajuan/${detailSppd.id}/dokumen-keuangan`)]);
+      const { unduhRincianDinas } = await import('./rincianDinasExcel');
+      await unduhRincianDinas({ detail: rincian.data.data, dokumen: dokumen.data.data });
     } catch (err) {
       alert('error', err?.response?.data?.message || err.message || 'Gagal membuat dokumen');
     } finally {
@@ -812,7 +852,7 @@ const Sppd = () => {
 
             <Tab label={labelTab('SPPD SAYA', jMine, 'netral')} value="2" />
 
-            <Tab label={labelTab('PERSETUJUAN SPPD', jReview, 'perhatian')} value="3" />
+            {tampilPersetujuan ? <Tab label={labelTab('PERSETUJUAN SPPD', jReview, 'perhatian')} value="3" /> : ''}
             {auth?.user.roles.includes('UmumSppd') || auth?.user.roles.includes('KeuanganSppd') ? (
               <Tab label={labelTab('PERLU DIPROSES', jProses, 'perhatian')} value="4" />
             ) : (
@@ -934,6 +974,8 @@ const Sppd = () => {
                   extend,
                   toggle3
                 }}
+                grup={grupPengajuan}
+                setGrup={setGrupPengajuan}
               ></ListPengajuan>
             </CardBody>
           </Card>
@@ -1098,6 +1140,7 @@ const Sppd = () => {
       <ModalLogs {...{ modalLog, toggleLog, sppdDetail }} />
       <ModalReview {...{ modalR, toggleR, sppdDetail, refetchNumber, refetchSubmitted }} />
       <ModalDocs {...{ modalDoc, toggleDoc, sppdDetail }} />
+      <ModalDocs modalDoc={!!cetakRow} toggleDoc={() => setCetakRow(null)} sppdDetail={cetakRow} cetakLengkap />
       <ModalRealisasi {...{ modalRe, toggleRe, sppdDetail }} />
        <Modal30 {...{ modal3, toggle3, sppdDetail }} />
       <ModalExtend
@@ -1129,6 +1172,7 @@ const Sppd = () => {
         ringkasan={ringkasan}
         memuatRingkasan={memuatRingkasan}
         onUnduhHitungan={unduhDokumenKeuangan}
+        onUnduhRincian={unduhRincianDinasExcel}
         menyiapkanUnduh={menyiapkanDokumen}
         onTerminAktual={tandaiTerminAktual}
       />

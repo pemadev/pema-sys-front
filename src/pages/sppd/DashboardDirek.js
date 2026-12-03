@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Col, Row, Table } from 'reactstrap';
+import { Col, Input, Row, Table } from 'reactstrap';
 import Chart from 'react-apexcharts';
 import { useQuery } from '@tanstack/react-query';
 import useAxios from '../../hooks/useAxios';
@@ -7,6 +7,7 @@ import BandwidthUsage from './components/BandwidthUsage';
 import rupiah from '../../utils/rupiah';
 import './Dasboard.scss';
 import { fotoKaryawan, onAvatarError } from '../../utils/defaultAvatar';
+import { daftarTahun, tahunBerjalan } from '../../utils/tahun';
 // import { set } from 'react-hook-form';
 
 const DashboardDirek = () => {
@@ -22,11 +23,15 @@ const DashboardDirek = () => {
   const [status, setStatus] = React.useState(false);
 
   const api = useAxios();
+  // tahun yang ditampilkan: tahun berjalan, bisa diganti lewat pilihan di sudut kanan atas
+  const [tahun, setTahun] = React.useState(tahunBerjalan());
+  const opsiTahun = daftarTahun();
 
   const dataDash = useQuery({
-    queryKey: ['dataDash'],
+    queryKey: ['dataDash', tahun],
+    keepPreviousData: true,
     queryFn: () =>
-      api.get(`/dapi/sppd/dashboard`).then((res) => {
+      api.get(`/dapi/sppd/dashboard`, { params: { tahun } }).then((res) => {
         return res.data.data;
       }),
   });
@@ -94,6 +99,17 @@ const DashboardDirek = () => {
     <>
       {status ? (
         <>
+          <div className="d-flex justify-content-end align-items-center gap-2">
+            <span className="text-muted small">Tahun</span>
+            <Input id="dash-tahun" aria-label="Tahun dashboard" type="select" bsSize="sm" style={{ width: 'auto' }} value={tahun} onChange={(e) => setTahun(e.target.value)}>
+              {[...opsiTahun].reverse().map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                  {t === tahunBerjalan() ? ' (tahun berjalan)' : ''}
+                </option>
+              ))}
+            </Input>
+          </div>
           <Row>
             <Col xs={12} sm={6} lg={3} className="mt-3">
               <BandwidthUsage
@@ -142,14 +158,14 @@ const DashboardDirek = () => {
           <Row>
             <Col lg={7} className="mt-3">
               <h4 className="mb-3">
-                Aktual Penggunaan Biaya SPPD sesuai RKAP {dataDash?.data?.tahun_rkap}
+                Aktual Penggunaan Biaya SPPD sesuai RKAP {tahun}
               </h4>
               <hr />
               {dataDash.isLoading && 'Loading Chart . . . . '}
               {!dataDash.isLoading && lebel?.length ? (
                 <Chart options={optionsbar} series={seriesbar} type="bar" height="500" />
               ) : (
-                !dataDash.isLoading && 'Belum ada data RKAP'
+                !dataDash.isLoading && `Belum ada data RKAP untuk tahun ${tahun}`
               )}
             </Col>
             <Col lg={5} className="mt-3">
