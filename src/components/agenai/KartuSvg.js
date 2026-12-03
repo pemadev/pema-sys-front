@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import MaterialIcon from '@material/react-material-icon';
 
-// Gambar vektor (SVG) buatan Sleding: ditampilkan sebagai gambar dan bisa diunduh sebagai SVG atau PNG.
+// Gambar vektor (SVG) buatan Alischa: ditampilkan sebagai gambar dan bisa diunduh sebagai SVG atau PNG.
 // Claude tidak membuat gambar piksel; ia menulis kode SVG. Kode dibersihkan dulu (tanpa skrip, tanpa sumber luar) dan hanya
 // ditampilkan lewat <img> (SVG di dalam <img> tidak bisa menjalankan skrip), sehingga aman walau isinya berasal dari model.
 
@@ -117,7 +117,7 @@ const KartuSvg = ({ kode }) => {
   return (
     <div className="ai-svg">
       <div className="ai-svg__gambar">
-        <img src={urlData} alt="Gambar vektor buatan Sleding" />
+        <img src={urlData} alt="Gambar vektor buatan Alischa" />
       </div>
       <div className="ai-svg__aksi">
         <button type="button" onClick={unduhPng} title="Unduh sebagai PNG">

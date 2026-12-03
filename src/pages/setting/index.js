@@ -18,7 +18,7 @@ const HALAMAN = {
   alur: { judul: 'Alur Approval', Komponen: AlurApproval },
   biaya: { judul: 'Biaya & Ketetapan SPPD', Komponen: BiayaSppd },
   lokasi: { judul: 'Lokasi User', Komponen: LokasiUser },
-  'agen-ai': { judul: 'Sleding (Agen AI)', Komponen: AgenAiSetting },
+  'agen-ai': { judul: 'Alischa (asisten live chat)', Komponen: AgenAiSetting },
 };
 
 // Halaman Setting, hanya untuk role SuperAdmin (dijaga di Router dan di API)

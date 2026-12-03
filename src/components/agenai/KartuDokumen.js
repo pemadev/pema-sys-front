@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import MaterialIcon from '@material/react-material-icon';
 import { bacaSpesifikasi, polos, punyaTabel, unduhCsv, unduhDocx, unduhMarkdown, unduhPdf, unduhXlsx } from './dokumen';
 
-// Dokumen buatan Sleding (blok ```dokumen): pratinjau singkat dan unduhan Word, PDF, Excel, CSV, Markdown.
+// Dokumen buatan Alischa (blok ```dokumen): pratinjau singkat dan unduhan Word, PDF, Excel, CSV, Markdown.
 // Berkas dibuat di peramban dari spesifikasi JSON; isinya hanya teks dan tabel.
 
 const KartuDokumen = ({ kode }) => {
@@ -31,7 +31,7 @@ const KartuDokumen = ({ kode }) => {
     try {
       await fungsi(spek);
     } catch (e) {
-      setGalat('Berkas gagal dibuat. Coba format lain atau minta Sleding menyusun ulang.');
+      setGalat('Berkas gagal dibuat. Coba format lain atau minta Alischa menyusun ulang.');
     } finally {
       setSibuk('');
     }

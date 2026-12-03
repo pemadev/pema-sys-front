@@ -1,4 +1,4 @@
-// Pembuat berkas dari spesifikasi dokumen yang ditulis Sleding (blok ```dokumen berisi JSON).
+// Pembuat berkas dari spesifikasi dokumen yang ditulis Alischa (blok ```dokumen berisi JSON).
 // Berkas dibuat di peramban (DOCX, PDF, XLSX, CSV, Markdown); library dimuat hanya saat tombol unduh ditekan.
 //
 // Bentuk spesifikasi:
@@ -128,7 +128,7 @@ export const unduhDocx = async (spek) => {
   });
 
   const dok = new Document({
-    creator: 'Sleding - PT Pembangunan Aceh',
+    creator: 'Alischa - PT Pembangunan Aceh',
     title: polos(spek.judul),
     sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, children: isi }],
   });
@@ -169,7 +169,7 @@ export const unduhPdf = async (spek) => {
   });
 
   const definisi = {
-    info: { title: polos(spek.judul), author: 'Sleding - PT Pembangunan Aceh' },
+    info: { title: polos(spek.judul), author: 'Alischa - PT Pembangunan Aceh' },
     pageSize: 'A4',
     pageMargins: [56, 56, 56, 56],
     defaultStyle: { font: 'Archivo', fontSize: 11 },
@@ -193,7 +193,7 @@ export const unduhXlsx = async (spek) => {
   const modul = await import('exceljs');
   const ExcelJS = modul.default || modul;
   const buku = new ExcelJS.Workbook();
-  buku.creator = 'Sleding - PT Pembangunan Aceh';
+  buku.creator = 'Alischa - PT Pembangunan Aceh';
   const dipakai = new Set();
   const namaLembar = (nama, i) => {
     let n = (nama || `Lembar ${i}`).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || `Lembar ${i}`;
