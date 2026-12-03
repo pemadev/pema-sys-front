@@ -6,8 +6,8 @@
   --ai-redup: #7a8599;
 
   position: fixed;
-  bottom: calc(var(--fab-bottom, 24px) + 2 * (var(--fab-size, 52px) + var(--fab-gap, 12px)) + env(safe-area-inset-bottom, 0px));
-  right: calc(var(--fab-right, 24px) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--fab-bottom, 24px) + env(safe-area-inset-bottom, 0px));
+  left: calc(var(--fab-right, 24px) + env(safe-area-inset-left, 0px));
   z-index: 10;
 
   &__tombol {
@@ -43,10 +43,12 @@
   &__panel {
     position: absolute;
     bottom: calc(var(--fab-size, 52px) + var(--fab-gap, 12px));
-    right: 0;
+    left: 0;
     width: 430px;
     max-width: calc(100vw - 2 * var(--fab-right, 24px));
-    height: min(680px, 80vh);
+    // tinggi menyesuaikan layar: selalu muat di atas tombol, tidak terpotong di bagian atas
+    height: min(680px, calc(100vh - var(--fab-bottom, 24px) - var(--fab-size, 52px) - var(--fab-gap, 12px) - 20px - env(safe-area-inset-bottom, 0px)));
+    height: min(680px, calc(100dvh - var(--fab-bottom, 24px) - var(--fab-size, 52px) - var(--fab-gap, 12px) - 20px - env(safe-area-inset-bottom, 0px)));
     display: flex;
     flex-direction: column;
     background: #fff;
