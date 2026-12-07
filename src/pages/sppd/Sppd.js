@@ -541,12 +541,8 @@ const Sppd = () => {
     setMenyiapkanDokumen(unit ? `${jenis}-${unit.no}` : jenis);
     try {
       const res = await api.get(`dapi/sppd/pengajuan/${detailSppd.id}/dokumen-keuangan`);
-      if (jenis === 'voucher') {
-        setDialogVoucher({ data: res.data.data, unit });
-      } else {
-        const { unduhTabelBiaya } = await import('./dokumenKeuangan');
-        await unduhTabelBiaya({ sppd: detailSppd, ringkasan, data: res.data.data, ekstend: !!detailSppd.mode_ekstend, unit });
-      }
+      // voucher dan tabel biaya satu file Excel (dua tab): pilihan petugas/cheque dari dialog voucher
+      setDialogVoucher({ data: res.data.data, unit });
     } catch (err) {
       alert('error', err?.response?.data?.message || err.message || 'Gagal membuat dokumen');
     } finally {
@@ -588,11 +584,16 @@ const Sppd = () => {
       muat();
     }
   };
-  const lanjutkanVoucher = async ({ petugas, chequeGiro, nomorCheque, tanggal }) => {
+  const lanjutkanVoucher = async ({ petugas, chequeGiro, nomorCheque, tanggal, kurs }) => {
     setMenyiapkanDokumen('voucher');
     try {
-      const { unduhVoucher } = await import('./dokumenKeuangan');
-      await unduhVoucher({ sppd: detailSppd, ringkasan, data: dialogVoucher.data, ekstend: !!detailSppd.mode_ekstend, petugas, chequeGiro, nomorCheque, tanggal, unit: dialogVoucher.unit });
+      const { unduhVoucherDanTabel } = await import('./dokumenKeuangan');
+      await unduhVoucherDanTabel({ sppd: detailSppd, ringkasan, data: dialogVoucher.data, ekstend: !!detailSppd.mode_ekstend, petugas, chequeGiro, nomorCheque, tanggal, kurs, unit: dialogVoucher.unit });
+      // luar negeri: catat tanggal voucher (dan kurs BI-nya) pada SPPD; dokumen lain dan voucher berikutnya mengikuti tanggal terakhir ini
+      if (kurs && ringkasan?.luarNegeri) {
+        await api.post(`dapi/sppd/pengajuan/${detailSppd.id}/kurs-voucher`, { tanggal });
+        muatRingkasan(detailSppd.id, detailSppd.mode_ekstend ? detailSppd.ekstend_ids || [] : undefined);
+      }
       setDialogVoucher(null);
     } catch (err) {
       alert('error', err?.message || 'Gagal membuat voucher');
@@ -703,6 +704,10 @@ const Sppd = () => {
   };
   const fileBukti = (file) => {
     if (!file) return;
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
+      alert('error', 'Bukti bayar harus berupa file PDF, JPG, atau PNG');
+      return;
+    }
     setDocName(file.name);
     getBase64(file)
       .then((result) => setDoc(result))
@@ -1176,7 +1181,7 @@ const Sppd = () => {
         menyiapkanUnduh={menyiapkanDokumen}
         onTerminAktual={tandaiTerminAktual}
       />
-      <PilihanVoucher data={dialogVoucher ? dialogVoucher.data : null} unit={dialogVoucher ? dialogVoucher.unit : null} onTutup={() => setDialogVoucher(null)} onUnduh={lanjutkanVoucher} proses={menyiapkanDokumen === 'voucher' && !!dialogVoucher} />
+      <PilihanVoucher data={dialogVoucher ? dialogVoucher.data : null} unit={dialogVoucher ? dialogVoucher.unit : null} ringkasan={ringkasan} onTutup={() => setDialogVoucher(null)} onUnduh={lanjutkanVoucher} proses={menyiapkanDokumen === 'voucher' && !!dialogVoucher} />
     </>
   );
 };

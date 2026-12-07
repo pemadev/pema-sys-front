@@ -10,6 +10,8 @@ import rupiah from '../../utils/rupiah';
 import { alert } from '../../components/atoms/Toast';
 import { jenisPersetujuan } from './labelLangkah';
 import { periodeText, susunRincianAktual } from './rincianAktual';
+import PemakaianRenbis from './PemakaianRenbis';
+import { CATATAN_KURS_PERSETUJUAN, adaLuarNegeriBelumKurs, gabungUang, hariTeks, rincianLuarNegeri, teksHotelLn, teksTotalTujuan, teksUsd } from './kursDokumen';
 import './ModalProses.css';
 
 // selalu berakhiran "/" supaya tautan file valid walau .env tanpa "/" di akhir
@@ -271,6 +273,9 @@ const ModalReview = ({ modalR, toggleR, sppdDetail, refetchNumber, refetchSubmit
               </div>
             </div>
 
+            {/* penggunaan anggaran renbis (RKAP) yang dipilih SPPD ini, di setiap tahap approval */}
+            <PemakaianRenbis idSppd={detailSppd.id} />
+
             <div className="lp-bagian">
               <p className="lp-label">Tujuan perjalanan ({tujuan.length})</p>
               <div className="lp-tujuan-daftar">
@@ -291,7 +296,23 @@ const ModalReview = ({ modalR, toggleR, sppdDetail, refetchNumber, refetchSubmit
                       {t.k_bisnis ? ` (${t.k_bisnis})` : ''}
                     </div>
                     {t.tugas ? <div className="lp-tugas">{t.tugas}</div> : null}
-                    {tampilBiaya ? (
+                    {tampilBiaya && rincianLuarNegeri(t) ? (
+                    <div className="lp-biaya-grid">
+                      <span>
+                        Negara tujuan<b>{rincianLuarNegeri(t).negara} ({rincianLuarNegeri(t).benua})</b>
+                      </span>
+                      <span>
+                        Uang harian<b>{teksUsd(rincianLuarNegeri(t).tarifUsd)} x {hariTeks(rincianLuarNegeri(t).hari)} hari</b>
+                      </span>
+                      <span>
+                        Uang muka (uang harian)<b>{teksUsd(rincianLuarNegeri(t).usd)}</b>
+                      </span>
+                      <span>
+                        Hotel (rate luar provinsi)<b>{teksHotelLn(t, rupiah)}</b>
+                      </span>
+                    </div>
+                    ) : null}
+                    {tampilBiaya && !rincianLuarNegeri(t) ? (
                     <div className="lp-biaya-grid">
                       <span>
                         Uang makan<b>{rupiah(t.fix_um)}</b>
@@ -313,7 +334,7 @@ const ModalReview = ({ modalR, toggleR, sppdDetail, refetchNumber, refetchSubmit
                     {tampilBiaya ? (
                       <div className="lp-subtotal">
                         <span>Perkiraan biaya</span>
-                        <strong>{rupiah(t.total_biaya)}</strong>
+                        <strong>{teksTotalTujuan(t, t.total_biaya, rupiah)}</strong>
                       </div>
                     ) : null}
                   </div>
@@ -323,17 +344,18 @@ const ModalReview = ({ modalR, toggleR, sppdDetail, refetchNumber, refetchSubmit
               <div className="lp-total-kartu">
                 <div>
                   <span>Total perkiraan biaya</span>
-                  <strong>{rupiah(detailSppd.perkiraan_total)}</strong>
+                  <strong>{gabungUang(detailSppd, detailSppd.perkiraan_total, rupiah)}</strong>
                 </div>
                 <div>
                   <span>Uang muka</span>
-                  <strong>{rupiah(detailSppd.uang_muka)}</strong>
+                  <strong>{gabungUang(detailSppd, detailSppd.uang_muka, rupiah)}</strong>
                 </div>
               </div>
               ) : null}
               {tampilBiaya ? (
                 <small className="lp-pct">Tiket dihitung aktual. Uang muka: uang makan, transport lokal, hotel, dan BBM 100%; komponen lain 0%.</small>
               ) : null}
+              {tampilBiaya && adaLuarNegeriBelumKurs(detailSppd) ? <small className="lp-pct d-block mt-1">{CATATAN_KURS_PERSETUJUAN}</small> : null}
             </div>
 
             {tipe === 'check_document' || tipe === 'verif_document' || tipe === 'verif_realisasi' ? (

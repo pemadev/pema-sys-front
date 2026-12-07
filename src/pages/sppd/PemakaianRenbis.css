@@ -1,0 +1,111 @@
+/* Penggunaan anggaran renbis di layar approval: bar bergradien hijau (sampai 70%) -> kuning (70-90%) -> merah (90-100%) */
+.pr-kartu {
+  border: 1px solid #e3e8ef;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #fff;
+}
+
+.pr-atas {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pr-nama {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.pr-nama small {
+  font-weight: 400;
+  color: #6b7280;
+}
+
+.pr-persen {
+  font-size: 1.15rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pr-uang {
+  margin: 2px 0 8px;
+  font-size: 0.86rem;
+  color: #4b5563;
+}
+
+/* gradien memakai seluruh lebar bar; .pr-tutup menutup bagian yang belum terpakai sehingga warna ujung isian = persentasenya */
+.pr-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(90deg, #22c55e 0%, #22c55e 52%, #a3d63a 63%, #facc15 72%, #facc15 80%, #f59e0b 86%, #ef4444 93%, #ef4444 100%);
+}
+
+.pr-tutup {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: #e5e7eb;
+}
+
+/* bagian SPPD yang sedang diperiksa: garis serong di atas gradien */
+.pr-ini {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0, rgba(255, 255, 255, 0.55) 3px, transparent 3px, transparent 6px);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+.pr-skala {
+  display: flex;
+  margin-top: 3px;
+  font-size: 0.68rem;
+  color: #9ca3af;
+}
+
+/* 0% | 70% | 90% | 100% sejajar dengan ambang warna */
+.pr-skala span:nth-child(1) {
+  flex: 0 0 70%;
+}
+
+.pr-skala span:nth-child(2) {
+  flex: 0 0 20%;
+}
+
+.pr-skala span:nth-child(3) {
+  flex: 1;
+}
+
+.pr-skala span:nth-child(4) {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.pr-catatan {
+  margin-top: 6px;
+  font-size: 0.82rem;
+  color: #4b5563;
+}
+
+.pr-hijau {
+  color: #15803d;
+}
+
+.pr-kuning {
+  color: #b45309;
+}
+
+.pr-merah,
+.pr-lebih {
+  color: #b91c1c;
+}
+
+.pr-lebih {
+  font-weight: 600;
+}

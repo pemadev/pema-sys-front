@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { Modal } from 'reactstrap';
 import MaterialIcon from '@material/react-material-icon';
 import { unitDokumen } from './ringkasUangMuka';
+import KursBiProses from './KursBiProses';
 import './ModalProses.css';
 
 const SUMBER_TIKET = [
@@ -91,6 +92,7 @@ const tglPendek = (v) => {
 };
 
 // rate berangkat/tiba tersimpan sebagai pecahan (1 = 100%, 0,5 = 50%); ditampilkan dalam persen
+const usd = (n) => Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const persen = (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? '-' : `${Math.round(Number(v) * 100)}%`);
 
 // Ringkasan uang muka per kategori biaya (lembar proses KeuanganSppd) + tombol download voucher dan tabel biaya
@@ -126,6 +128,12 @@ const RingkasanBiaya = ({ ringkasan, memuat, baseUrl }) => (
             </div>
           </div>
         ))}
+        {ringkasan.luarNegeri && !ringkasan.luarNegeri.terverifikasi ? (
+          <div className="lp-kosong" style={{ marginBottom: 8 }}>
+            Perjalanan luar negeri: uang muka USD {usd(ringkasan.luarNegeri.usd)}. Belum ada rate yang diverifikasi oleh tim keuangan; rupiah ditentukan saat voucher diunduh, dengan kurs tengah BI pada tanggal voucher.
+          </div>
+        ) : null}
+        {ringkasan.luarNegeri && !ringkasan.luarNegeri.terverifikasi ? <KursBiProses ringkasan={ringkasan} /> : null}
         <table className="lp-tabel">
           <thead>
             <tr>
@@ -135,7 +143,11 @@ const RingkasanBiaya = ({ ringkasan, memuat, baseUrl }) => (
             </tr>
           </thead>
           <tbody>
-            {ringkasan.komponen.map((k) => (
+            {ringkasan.komponen.map((k) => {
+              // uang harian luar negeri sebelum kurs diverifikasi Keuangan: tampil dalam dolar
+              const dolar = k.kode === 'uang_harian' && ringkasan.luarNegeri && !ringkasan.luarNegeri.terverifikasi;
+
+              return (
               <tr key={k.kode}>
                 <td>
                   {k.nama}
@@ -143,15 +155,20 @@ const RingkasanBiaya = ({ ringkasan, memuat, baseUrl }) => (
                     {k.persen}%{k.catatan ? ` · ${k.catatan}` : ''}
                   </small>
                 </td>
-                <td className="lp-kanan">{rupiah(k.dasar)}</td>
-                <td className="lp-kanan">{k.dikirimAdmin > 0 ? <em>Dikirim ke admin</em> : rupiah(k.jumlah)}</td>
+                <td className="lp-kanan">{dolar ? `USD ${usd(k.usd)}` : rupiah(k.dasar)}</td>
+                <td className="lp-kanan">{k.dikirimAdmin > 0 ? <em>Dikirim ke admin</em> : dolar ? `USD ${usd(k.usd)}` : rupiah(k.jumlah)}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
           <tfoot>
             <tr>
               <td colSpan={2}>Total uang muka</td>
-              <td className="lp-kanan">{rupiah(ringkasan.total)}</td>
+              <td className="lp-kanan">
+                {ringkasan.luarNegeri && !ringkasan.luarNegeri.terverifikasi
+                  ? `${Number(ringkasan.total) > 0 ? `${rupiah(ringkasan.total)} + ` : ''}USD ${usd(ringkasan.luarNegeri.usd)}`
+                  : rupiah(ringkasan.total)}
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -227,7 +244,8 @@ const RingkasanBiaya = ({ ringkasan, memuat, baseUrl }) => (
 const ringkasanShape = PropTypes.shape({
   terminAktif: PropTypes.bool,
   ekstend: PropTypes.bool,
-  komponen: PropTypes.arrayOf(PropTypes.shape({ kode: PropTypes.string, nama: PropTypes.string, persen: PropTypes.number, dasar: PropTypes.number, jumlah: PropTypes.number, catatan: PropTypes.string })),
+  luarNegeri: PropTypes.shape({ usd: PropTypes.number, terverifikasi: PropTypes.bool, totalDalamNegeri: PropTypes.number, rincian: PropTypes.arrayOf(PropTypes.shape({})) }),
+  komponen: PropTypes.arrayOf(PropTypes.shape({ kode: PropTypes.string, nama: PropTypes.string, persen: PropTypes.number, dasar: PropTypes.number, jumlah: PropTypes.number, usd: PropTypes.number, catatan: PropTypes.string })),
   rate: PropTypes.arrayOf(PropTypes.shape({ tujuan: PropTypes.string, hari: PropTypes.number, malam: PropTypes.number, kategori: PropTypes.shape({}), komponen: PropTypes.arrayOf(PropTypes.shape({})) })),
   tiket: PropTypes.shape({ jumlah: PropTypes.number, ada: PropTypes.bool, daftar: PropTypes.arrayOf(PropTypes.shape({})), status: PropTypes.string }),
   total: PropTypes.number,
@@ -338,11 +356,7 @@ const TerminBukti = ({ ringkasan, pilihan, onPilih, baseUrl, onUnduh, menyiapkan
                   <div className="lp-termin-dok">
                     <button type="button" className="lp-unduh lp-unduh-kecil" onClick={() => onUnduh('voucher', unit.find((u) => u.no === x.no))} disabled={!!menyiapkan}>
                       <MaterialIcon icon="receipt_long" />
-                      {menyiapkan === (unit.length ? `voucher-${x.no}` : 'voucher') ? 'Menyiapkan...' : 'Download Voucher'}
-                    </button>
-                    <button type="button" className="lp-unduh lp-unduh-kecil" onClick={() => onUnduh('tabel', unit.find((u) => u.no === x.no))} disabled={!!menyiapkan}>
-                      <MaterialIcon icon="table_chart" />
-                      {menyiapkan === (unit.length ? `tabel-${x.no}` : 'tabel') ? 'Menyiapkan...' : 'Download Tabel Biaya'}
+                      {menyiapkan === (unit.length ? `voucher-${x.no}` : 'voucher') ? 'Menyiapkan...' : 'Download Voucher dan Tabel Biaya'}
                     </button>
                   </div>
                 </div>
@@ -685,8 +699,8 @@ const ModalProses = ({
                 <p className="lp-label">Bukti bayar</p>
                 <label className={`lp-berkas${docName ? ' ada' : ''}`} htmlFor="lp-doc">
                   <MaterialIcon icon={docName ? 'check_circle' : 'upload_file'} />
-                  <span>{docName || 'Pilih file PDF bukti bayar'}</span>
-                  <input id="lp-doc" type="file" accept="application/pdf" onChange={(e) => onDoc(e.target.files[0])} />
+                  <span>{docName || 'Pilih file bukti bayar (PDF, JPG, atau PNG)'}</span>
+                  <input id="lp-doc" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => onDoc(e.target.files[0])} />
                 </label>
               </div>
               </>

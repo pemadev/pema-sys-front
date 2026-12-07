@@ -46,6 +46,7 @@ import 'react-confirm-alert/src/react-confirm-alert.css';
 import './style.scss';
 import { OPSI_TIKET, OPSI_HOTEL, OPSI_TRANSPORT } from './opsiSppd';
 import PilihanLayanan from './PilihanLayanan';
+import PilihNegara, { adalahLuarNegeri } from './PilihNegara';
 
 dayjs.locale("id");
 
@@ -79,6 +80,7 @@ const Pengajuan = ({
 
   // VARIABLE TUJUAN PERJALANAN DINAS
   const [kategori, setKategori] = React.useState('');
+  const [idNegara, setIdNegara] = React.useState('');
   const [jenis, setJenis] = React.useState('');
   const [dasar, setDasar] = React.useState('');
 
@@ -282,6 +284,11 @@ const Pengajuan = ({
   const saveTujuan = (e) => {
     console.log(sId?.value);
     e.preventDefault();
+    const luarNegeri = adalahLuarNegeri(kategoris, kategori);
+    if (luarNegeri && !idNegara) {
+      alert('error', 'Pilih negara tujuan perjalanan dinas luar negeri');
+      return;
+    }
     if (
       jenis !== '' &&
       dasar !== '' &&
@@ -303,6 +310,7 @@ const Pengajuan = ({
         p_us: uangSaku,
         p_hotel: hotel,
         kategori_sppd: kategori,
+        id_negara: luarNegeri ? idNegara : null,
         detail_tujuan: alamat,
         tugas_sppd: tugas,
         waktu_berangkat: wb,
@@ -324,6 +332,7 @@ const Pengajuan = ({
       setBisnis('');
       setBiaya('');
       setKategori('');
+      setIdNegara('');
       setAlamat('');
       setRkap('');
       setRkapLainnya('');
@@ -930,7 +939,10 @@ const Pengajuan = ({
               style={{ width: '100%' }}
               variant="outlined"
               value={kategori}
-              onChange={(e) => setKategori(e.target.value)}
+              onChange={(e) => {
+                setKategori(e.target.value);
+                setIdNegara('');
+              }}
               select
               label="Tujuan Perjalanan Dinas"
             >
@@ -941,6 +953,9 @@ const Pengajuan = ({
               ))}
             </TextField>
           </Box>
+
+          {/* luar negeri: admin memilih negara (per benua) agar tarif uang harian USD terarah */}
+          <PilihNegara kategoris={kategoris} kategori={kategori} value={idNegara} onChange={setIdNegara} />
 
           {kategori !== '' ? (
             <>

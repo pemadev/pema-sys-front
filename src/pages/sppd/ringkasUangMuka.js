@@ -21,9 +21,10 @@ const ringkasUangMuka = (detail) => {
     tiket += Number(r.tiket?.jumlah) || 0;
     total += Number(r.total) || 0;
     (r.komponen || []).forEach((k) => {
-      const ada = peta.get(k.kode) || { kode: k.kode, nama: k.nama, persen: k.persen, dasar: 0, jumlah: 0 };
+      const ada = peta.get(k.kode) || { kode: k.kode, nama: k.nama, persen: k.persen, dasar: 0, jumlah: 0, usd: 0 };
       ada.dasar += Number(k.dasar) || 0;
       ada.jumlah += Number(k.jumlah) || 0;
+      ada.usd += Number(k.usd) || 0;
       peta.set(k.kode, ada);
     });
   });
@@ -62,8 +63,21 @@ const ringkasUangMuka = (detail) => {
     malam: r.malam,
     hotelAdmin: Number(r.hotel_admin) || 0,
     kategori: r.kategori || {},
-    komponen: (r.komponen || []).map((k) => ({ kode: k.kode, nama: k.nama, rate: k.rate, porsi: k.porsi, qty: k.qty, satuan: k.satuan, dasar: Number(k.dasar) || 0, persen: Number(k.persen) || 0, jumlah: Number(k.jumlah) || 0 })),
+    // tujuan luar negeri: negara, tarif USD per hari, hari, dan total USD (rupiah baru pasti saat voucher dicetak dengan kurs BI)
+    luarNegeri: r.luar_negeri ? { negara: r.luar_negeri.negara, benua: r.luar_negeri.benua, tarifUsd: Number(r.luar_negeri.tarif_usd) || 0, hari: Number(r.luar_negeri.hari) || 0, rateBerangkat: Number(r.luar_negeri.rate_berangkat) || 0, rateTiba: Number(r.luar_negeri.rate_tiba) || 0, usd: Number(r.luar_negeri.usd_total) || 0 } : null,
+    komponen: (r.komponen || []).map((k) => ({ kode: k.kode, nama: k.nama, rate: k.rate, porsi: k.porsi, qty: k.qty, satuan: k.satuan, dasar: Number(k.dasar) || 0, persen: Number(k.persen) || 0, jumlah: Number(k.jumlah) || 0, usd: Number(k.usd) || 0 })),
   }));
+  // luar negeri: total USD dan bagian rupiah dari tujuan dalam negeri (total voucher = bagian dalam negeri + USD x kurs BI tanggal cetak)
+  const tujuanLn = rincian.filter(({ r }) => r.luar_negeri);
+  const luarNegeri = tujuanLn.length
+    ? {
+        usd: tujuanLn.reduce((a, { r }) => a + (Number(r.luar_negeri.usd_total) || 0), 0),
+        // true bila Keuangan sudah menentukan tanggal voucher (kurs BI terverifikasi); selama false hanya dolar yang tampil
+        terverifikasi: tujuanLn.every(({ r }) => !!r.luar_negeri.kurs),
+        totalDalamNegeri: rincian.reduce((a, { r }) => a + (r.luar_negeri ? Number(r.luar_negeri.rupiah_lain) || 0 : Number(r.total) || 0), 0),
+        rincian: tujuanLn.map(({ t, r }) => ({ tujuan: t.detail_tujuan, negara: r.luar_negeri.negara, benua: r.luar_negeri.benua, tarifUsd: Number(r.luar_negeri.tarif_usd) || 0, hari: Number(r.luar_negeri.hari) || 0, usd: Number(r.luar_negeri.usd_total) || 0 })),
+      }
+    : null;
   const termin = rincian.map(({ t, r }) => ({
     tujuan: t.detail_tujuan,
     hari: r.hari,
@@ -99,7 +113,7 @@ const ringkasUangMuka = (detail) => {
   // uang muka bertermin atau tidak: pengaturan ketetapan (Setting > Biaya & Ketetapan SPPD); tanpa termin pembayarannya satu kali
   const terminAktif = !rincian.some(({ r }) => r.termin_aktif === false);
 
-  return { ekstend: !!detail?.adalahEkstend, hotelAdmin, terminAktif, komponen, rate, tiket: { jumlah: tiket, ada: tiket > 0, daftar: daftarTiket, status: statusTiket }, total, termin, bertahap, selesai };
+  return { ekstend: !!detail?.adalahEkstend, hotelAdmin, terminAktif, luarNegeri, komponen, rate, tiket: { jumlah: tiket, ada: tiket > 0, daftar: daftarTiket, status: statusTiket }, total, termin, bertahap, selesai };
 };
 
 // detail "semu" dari extend yang disetujui (tiket + uang muka terpisah dari SPPD awal) agar ringkasUangMuka dapat dipakai ulang

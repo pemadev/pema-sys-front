@@ -10,7 +10,7 @@ import logoTabel from '../../assets/images/logos/logo-tabel.png';
 // setelah dicetak); nama penandatangan dari sistem.
 
 // Akun dan isian tetap voucher (ubah di sini bila berganti)
-// Voucher uang muka di atas batas ini diperiksa Manajer Keuangan lalu disetujui Direktur Umum dan Keuangan; sampai batas ini (termasuk) cukup
+// Voucher uang muka di atas batas ini diperiksa Manajer Keuangan, disetujui Direktur Umum dan Keuangan, lalu disetujui Direktur Utama; sampai batas ini (termasuk) cukup
 // "Diperiksa dan Disetujui" Manajer Keuangan.
 export const BATAS_PERSETUJUAN_DIREKTUR = 10000000;
 
@@ -181,7 +181,7 @@ const bukuBaru = () => {
 };
 
 // ---------------------------------------------------------------- Tabel Standar Biaya ("<nomor>. <nama>.xlsx")
-const URAIAN = { uang_makan: 'Uang Makan', uang_saku: 'Uang Saku', transport_lokal: 'Transportasi Lokal', hotel: 'Penginapan', bbm: 'BBM' };
+const URAIAN = { uang_harian: 'Uang Harian', uang_makan: 'Uang Makan', uang_saku: 'Uang Saku', transport_lokal: 'Transportasi Lokal', hotel: 'Penginapan', bbm: 'BBM' };
 
 // komponen yang tidak masuk uang muka (hotel dipesan admin / tidak menginap, transportasi lokal via vendor): tetap dicantumkan dengan catatan
 const CATATAN_KECUALI = { hotel: 'tidak termasuk uang muka', transport_lokal: 'vendor, tidak termasuk uang muka' };
@@ -221,14 +221,40 @@ const barisDariUnit = (unit, adminNama) => {
   return baris;
 };
 
-const barisBiaya = (ringkasan, adminNama) => {
+const fmtAngka = (n, desimal = 2) => Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: desimal, maximumFractionDigits: desimal });
+
+// Luar negeri: rupiah uang muka = bagian tujuan dalam negeri + total USD x kurs tengah BI ((jual + beli) / 2) pada tanggal cetak voucher.
+// kurs: { tengah, jual, beli, tanggal, tanggal_kurs } dari dapi/sppd/kurs; null bila SPPD tidak ke luar negeri atau kurs belum ada.
+export const hitungKurs = (ringkasan, kurs) => {
+  const ln = ringkasan?.luarNegeri;
+  if (!ln || !kurs) return null;
+  const tengah = Number(kurs.tengah) || 0;
+
+  return { tengah, usd: ln.usd, rupiahLn: Math.round(ln.usd * tengah), dalamNegeri: Math.round(ln.totalDalamNegeri), total: Math.round(ln.totalDalamNegeri + ln.usd * tengah) };
+};
+
+const barisBiaya = (ringkasan, adminNama, kurs) => {
   const baris = [];
   (ringkasan?.rate || []).forEach((tj) => {
     // urutan seperti formulir: uang makan, penginapan, transportasi lokal, uang saku, BBM
-    const urutan = ['uang_makan', 'hotel', 'transport_lokal', 'uang_saku', 'bbm'];
+    const urutan = ['uang_harian', 'uang_makan', 'hotel', 'transport_lokal', 'uang_saku', 'bbm'];
     [...(tj.komponen || [])]
       .sort((x, y) => urutan.indexOf(x.kode) - urutan.indexOf(y.kode))
       .forEach((k) => {
+        // uang harian luar negeri: tarif USD per hari dikalikan kurs tengah BI tanggal cetak voucher
+        if (k.kode === 'uang_harian') {
+          const tengah = Number(kurs?.tengah) || 0;
+          const usd = Number(k.usd) || 0;
+          baris.push({
+            uraian: `Uang Harian - ${tj.luarNegeri?.negara || ''} (USD ${fmtAngka(k.rate)}/hari, kurs tengah BI Rp ${fmtAngka(tengah)})${(ringkasan.rate || []).length > 1 ? ` - ${tj.tujuan}` : ''}`,
+            rate: (Number(k.rate) || 0) * tengah,
+            qty: Number(k.qty) || 1,
+            paket: false,
+            persen: 1,
+            jumlah: usd * tengah,
+          });
+          return;
+        }
         const persenEfektif = ((Number(k.persen) || 0) * (k.porsi === null || k.porsi === undefined ? 100 : Number(k.porsi))) / 100;
         const jumlah = Number(k.jumlah) || 0;
         const kecuali = jumlah <= 0 && CATATAN_KECUALI[k.kode] && Number(k.persen) === 0 && Number(k.rate) > 0;
@@ -253,17 +279,18 @@ const barisBiaya = (ringkasan, adminNama) => {
   return baris;
 };
 
-export const unduhTabelBiaya = async ({ sppd, ringkasan, data, ekstend, unit }) => {
+// bukuLuar: bila diisi, lembar kerja ditambahkan ke buku itu (tanpa mengunduh); dipakai unduhVoucherDanTabel
+export const unduhTabelBiaya = async ({ sppd, ringkasan, data, ekstend, unit, bukuLuar, kurs }) => {
   const logo = await muatLogo(logoTabel);
   const akhiran = hitungAkhiran({ unit, ekstend, ringkasan });
   const { urutBerkas, kode } = pecahNomor(sppd?.nomor_sppd, akhiran);
-  const baris = unit ? barisDariUnit(unit, data?.admin?.nama) : barisBiaya(ringkasan, data?.admin?.nama);
+  const baris = unit ? barisDariUnit(unit, data?.admin?.nama) : barisBiaya(ringkasan, data?.admin?.nama, kurs);
   const awal = unit ? unit.mulai : (ringkasan?.rate || []).map((t) => t.mulai).filter(Boolean).sort()[0];
   const akhir = unit ? unit.selesai : (ringkasan?.rate || []).map((t) => t.selesai).filter(Boolean).sort().slice(-1)[0];
   const tahun = dayjs(awal || undefined).year();
 
-  const wb = bukuBaru();
-  const ws = wb.addWorksheet(urutBerkas.slice(0, 28) || 'Tabel Biaya');
+  const wb = bukuLuar || bukuBaru();
+  const ws = wb.addWorksheet(bukuLuar ? 'Tabel Biaya' : urutBerkas.slice(0, 28) || 'Tabel Biaya');
   ws.columns = [{ width: 4.4 }, { width: 51.4 }, { width: 21.4 }, { width: 17 }, { width: 15 }, { width: 4 }, { width: 1.4 }, { width: 25.1 }];
 
   // logo di kolom B (baris 2-6) dan kotak nomor dokumen di kanan atas
@@ -340,6 +367,8 @@ export const unduhTabelBiaya = async ({ sppd, ringkasan, data, ekstend, unit }) 
 
   siapkanKertas(ws, `A1:H${rTtd + 8}`);
 
+  if (bukuLuar) return null;
+
   return simpan(wb, `${namaAman(urutBerkas)}. ${namaAman(sppd?.nama)}.xlsx`);
 };
 
@@ -353,12 +382,14 @@ const sebut = (bank) => {
 
 // petugas: nama Petugas Transaksi (dipilih sebelum unduh); chequeGiro: salah satu PILIHAN_CHEQUE_GIRO;
 // nomorCheque: nomor cheque (teks) bila chequeGiro 'Cheque', tercetak "Cheque (nomor)"; tanggal: tanggal voucher (YYYY-MM-DD), bawaan hari ini
-export const unduhVoucher = async ({ sppd, ringkasan, data, ekstend, petugas, chequeGiro, nomorCheque, tanggal, unit }) => {
+export const unduhVoucher = async ({ sppd, ringkasan, data, ekstend, petugas, chequeGiro, nomorCheque, tanggal, unit, bukuLuar, kurs }) => {
   const logo = await muatLogo(logoVoucher);
   const akhiran = hitungAkhiran({ unit, ekstend, ringkasan });
   const { kode, kodeBerkas, voucher } = pecahNomor(sppd?.nomor_sppd, akhiran);
+  // luar negeri: total rupiah dari USD x kurs tengah BI tanggal cetak voucher (tab "Kurs" memuat perhitungannya)
+  const hk = unit ? null : hitungKurs(ringkasan, kurs);
   // hotel dipesan admin: biayanya tidak masuk uang muka pelaksana, melainkan baris tersendiri yang dibayarkan ke rekening admin yang mengajukan SPPD
-  const totalUM = Math.round(Number(unit ? unit.jumlah : ringkasan?.total) || 0);
+  const totalUM = hk ? hk.total : Math.round(Number(unit ? unit.jumlah : ringkasan?.total) || 0);
   const adminHotel = data?.admin;
   const jumlahHotel = adminHotel ? Math.round(Number(unit ? unit.hotelAdmin : ringkasan?.hotelAdmin) || 0) : 0;
   const adaHotel = jumlahHotel > 0;
@@ -370,12 +401,12 @@ export const unduhVoucher = async ({ sppd, ringkasan, data, ekstend, petugas, ch
   const tanggalVoucher = tanggal && dayjs(tanggal).isValid() ? dayjs(tanggal) : dayjs();
   const hariIni = tanggalVoucher.startOf('day').add(12, 'hour').toDate();
   const judulDokumen = `UM ${ekstend ? 'Extend ' : ''}SPPD No ${kode} an ${sppd?.nama || '-'}`;
-  const ket = `${judulDokumen}${unit ? ` Termin ${unit.no}` : ''}`;
+  const ket = `${judulDokumen}${unit ? ` Termin ${unit.no}` : ''}${hk ? ` (USD ${fmtAngka(hk.usd)} x kurs tengah BI Rp ${fmtAngka(hk.tengah)})` : ''}`;
   const namaBerkas = `UM ${ekstend ? 'Extend ' : ''}SPPD No ${kodeBerkas} an ${sppd?.nama || '-'}`;
   const k = KONFIG_VOUCHER;
 
-  const wb = bukuBaru();
-  const ws = wb.addWorksheet('SPM-001');
+  const wb = bukuLuar || bukuBaru();
+  const ws = wb.addWorksheet(bukuLuar ? 'Voucher' : 'SPM-001');
   ws.columns = [{ width: 5.7 }, { width: 3.4 }, { width: 19.6 }, { width: 12.9 }, { width: 29 }, { width: 28.9 }, { width: 33.3 }, { width: 33.9 }, { width: 21.7 }, { width: 2.7 }, { width: 55.6 }, { width: 3.1 }];
 
   // logo kiri atas dan kotak nomor dokumen
@@ -497,16 +528,26 @@ export const unduhVoucher = async ({ sppd, ringkasan, data, ekstend, petugas, ch
   tulis(ws, g('F42'), { formula: g('F32'), result: 'Tgl:              /                 /2026' }, { bold: true, size: 18 });
   tulis(ws, g('C46:E46'), data?.manajer_keuangan?.nama || '..............................', { bold: true, size: 18, underline: true });
   tulis(ws, g('C47:E47'), data?.manajer_keuangan?.jabatan || '', { size: 18 });
+  // baris terakhir voucher (catatan): di atas batas ditambah dua blok tanda tangan (Direktur Umum dan Keuangan, Direktur Utama) berurutan ke bawah
+  const barisAkhir = perluDirektur ? 68 : 48;
+  const tinggiBaris = { 17: 26.25, 18: 25.5, 20: 12.75, 22: 28.5, 23: 24, 25: 25.5, 26: 25.5, 27: 25.5, 28: 21, 30: 25.5, 31: 25.5, 32: 25.5, 36: 25.5, 37: 25.5, 40: 25.5, 41: 25.5, 42: 25.5, 43: 25.5, 44: 25.5, 45: 25.5, 46: 25.5, 47: 25.5 };
   if (perluDirektur) {
-    tulis(ws, g('I40:K40'), 'Disetujui Oleh,', { bold: true, size: 18 });
-    tulis(ws, g('I42'), { formula: g('F32'), result: 'Tgl:              /                 /2026' }, { bold: true, size: 18 });
-    tulis(ws, g('I46:K46'), data?.dir_keuangan?.nama || '..............................', { bold: true, size: 18, underline: true });
-    tulis(ws, g('I47:K47'), data?.dir_keuangan?.jabatan || '', { size: 18 });
+    [
+      [50, data?.dir_keuangan],
+      [60, data?.dir_utama],
+    ].forEach(([r0, orang]) => {
+      tulis(ws, g(`C${r0}:E${r0}`), 'Disetujui Oleh,', { bold: true, size: 18 });
+      tulis(ws, g(`F${r0 + 2}`), { formula: g('F32'), result: 'Tgl:              /                 /2026' }, { bold: true, size: 18 });
+      tulis(ws, g(`C${r0 + 6}:E${r0 + 6}`), orang?.nama || '..............................', { bold: true, size: 18, underline: true });
+      tulis(ws, g(`C${r0 + 7}:E${r0 + 7}`), orang?.jabatan || '', { size: 18 });
+      [0, 1, 2, 3, 4, 5, 6, 7].forEach((n) => { tinggiBaris[r0 + n] = 25.5; });
+    });
   }
-  tulis(ws, g('C48:K48'), '*Catatan : Tidak Berlaku Apabila Belum Ada Persetujuan', { size: 16, bold: true });
+  tulis(ws, g(`C${barisAkhir}:K${barisAkhir}`), '*Catatan : Tidak Berlaku Apabila Belum Ada Persetujuan', { size: 16, bold: true });
+  tinggiBaris[barisAkhir] = 24;
 
   // tinggi baris mengikuti file contoh
-  tinggi(ws, geserKunci({ 17: 26.25, 18: 25.5, 20: 12.75, 22: 28.5, 23: 24, 25: 25.5, 26: 25.5, 27: 25.5, 28: 21, 30: 25.5, 31: 25.5, 32: 25.5, 36: 25.5, 37: 25.5, 40: 25.5, 41: 25.5, 42: 25.5, 43: 25.5, 44: 25.5, 45: 25.5, 46: 25.5, 47: 25.5, 48: 24 }));
+  tinggi(ws, geserKunci(tinggiBaris));
 
   // ---- garis (dipasang terakhir agar tidak tertimpa): tepi tabel akun ganda, bingkai tebal di kiri-kanan bagian bawah
   const ganda = garis('double');
@@ -516,10 +557,10 @@ export const unduhVoucher = async ({ sppd, ringkasan, data, ekstend, petugas, ch
   tepi(ws, `C${h}:C${rBayar}`, 'left', ganda);
   tepi(ws, `C${rBayar}:K${rBayar}`, 'bottom', ganda);
   [[h, ganda], ...Array.from({ length: 2 * nDebit }, (_, n) => [h + 1 + n, tipis]), [rTotal, ganda], [rBayar, ganda]].forEach(([r, gaya]) => tepi(ws, `K${r}`, 'right', gaya));
-  tepi(ws, g('C17:C48'), 'left', tebal);
-  tepi(ws, g('K17:K48'), 'right', tebal);
+  tepi(ws, g(`C17:C${barisAkhir}`), 'left', tebal);
+  tepi(ws, g(`K17:K${barisAkhir}`), 'right', tebal);
   tepi(ws, g('C28:K28'), 'bottom', tipis);
-  tepi(ws, g('C48:K48'), 'bottom', tebal);
+  tepi(ws, g(`C${barisAkhir}:K${barisAkhir}`), 'bottom', tebal);
   // kotak catatan (C22:H23)
   tepi(ws, g('C22:H22'), 'top', tipis);
   tepi(ws, g('C23:H23'), 'bottom', tipis);
@@ -527,7 +568,105 @@ export const unduhVoucher = async ({ sppd, ringkasan, data, ekstend, petugas, ch
   // garis putus-putus di bawah isian cheque/giro dan petugas
   [g('E25'), g('E26'), g('K25'), g('K26')].forEach((a) => tepi(ws, a, 'bottom', garis('dashed')));
 
-  siapkanKertas(ws, g('B1:L48'));
+  siapkanKertas(ws, g(`B1:L${barisAkhir}`));
+
+  if (bukuLuar) return namaBerkas;
+
+  return simpan(wb, `${namaAman(namaBerkas)}.xlsx`);
+};
+
+// ---------------------------------------------------------------- Tab "Kurs" (SPPD luar negeri): perhitungan USD -> rupiah dengan kurs tengah BI
+const URL_KURS_BI = 'https://www.bi.go.id/id/statistik/informasi-kurs/transaksi-bi/Default.aspx';
+
+const tambahTabKurs = (wb, { sppd, ringkasan, kurs, tanggal }) => {
+  const ln = ringkasan.luarNegeri;
+  const hk = hitungKurs(ringkasan, kurs);
+  const ws = wb.addWorksheet('Kurs');
+  ws.columns = [{ width: 6 }, { width: 46 }, { width: 18 }, { width: 14 }, { width: 18 }, { width: 24 }];
+  const tglCetak = (tanggal && dayjs(tanggal).isValid() ? dayjs(tanggal) : dayjs()).startOf('day').add(12, 'hour').toDate();
+  const tglKurs = kurs?.tanggal_kurs ? dayjs(kurs.tanggal_kurs).startOf('day').add(12, 'hour').toDate() : tglCetak;
+  const FMT_TGL = 'dd mmmm yyyy';
+  const FMT_KURS = '"Rp" #,##0.00';
+  const FMT_USD = '"USD" #,##0.00';
+
+  tulis(ws, 'A1:F1', 'PERHITUNGAN KURS USD (KURS TRANSAKSI BANK INDONESIA)', { bold: true, size: 13, rata: 'center', warnaTeks: WARNA.putih, fill: WARNA.banner });
+  kotak(ws, 'A1:F1', null, WARNA.banner);
+  ws.getRow(1).height = 26;
+  tulis(ws, 'A2:F2', `SPPD No ${sppd?.nomor_sppd || '-'} an ${sppd?.nama || '-'}`, { bold: true, size: 11, rata: 'center' });
+
+  const info = [
+    ['Sumber kurs', URL_KURS_BI, null],
+    ['Tanggal cetak voucher', tglCetak, FMT_TGL],
+    ['Tanggal kurs BI yang dipakai', tglKurs, FMT_TGL],
+  ];
+  info.forEach(([label, nilai, fmt], i) => {
+    const r = 4 + i;
+    tulis(ws, `A${r}:B${r}`, label, { bold: true, rata: 'left' });
+    tulis(ws, `C${r}:F${r}`, nilai, { rata: 'left', fmt: fmt || undefined });
+  });
+  tulis(ws, 'A7:F7', 'Bila tanggal cetak voucher libur (Sabtu/Minggu/hari libur), dipakai kurs hari kerja BI terakhir sebelumnya.', { italic: true, size: 9, rata: 'left' });
+
+  // kurs jual, beli, dan tengah (harga tengah)
+  tulis(ws, 'A9:B9', 'Kurs Jual (USD)', { bold: true, rata: 'left' });
+  tulis(ws, 'C9:D9', Number(kurs?.jual) || 0, { rata: 'right', fmt: FMT_KURS });
+  tulis(ws, 'A10:B10', 'Kurs Beli (USD)', { bold: true, rata: 'left' });
+  tulis(ws, 'C10:D10', Number(kurs?.beli) || 0, { rata: 'right', fmt: FMT_KURS });
+  tulis(ws, 'A11:B11', 'Kurs Tengah = (Kurs Jual + Kurs Beli) / 2', { bold: true, rata: 'left', fill: WARNA.judulKolom });
+  tulis(ws, 'C11:D11', { formula: '(C9+C10)/2', result: hk?.tengah || 0 }, { bold: true, rata: 'right', fmt: FMT_KURS, fill: WARNA.judulKolom });
+  kotak(ws, 'A9:D11', kotakTipis);
+  kotak(ws, 'A11:D11', kotakTipis, WARNA.judulKolom);
+
+  // rincian per tujuan: tarif USD/hari x hari = total USD, lalu dikalikan kurs tengah
+  const judul = 13;
+  [['A', 'No'], ['B', 'Tujuan / Negara'], ['C', 'Tarif USD / Hari'], ['D', 'Hari (berbobot)'], ['E', 'Total USD'], ['F', 'Total Rupiah']].forEach(([k, t]) => {
+    tulis(ws, `${k}${judul}`, t, { bold: true, rata: 'center', fill: WARNA.judulKolom, bungkus: true });
+    kotak(ws, `${k}${judul}`, kotakTebal);
+  });
+  ws.getRow(judul).height = 22;
+  ln.rincian.forEach((x, i) => {
+    const r = judul + 1 + i;
+    tulis(ws, `A${r}`, i + 1, { rata: 'center' });
+    tulis(ws, `B${r}`, `${x.negara} (${x.benua})${ln.rincian.length > 1 ? ` - ${x.tujuan}` : ''}`, { rata: 'left', bungkus: true });
+    tulis(ws, `C${r}`, x.tarifUsd, { rata: 'right', fmt: FMT_USD });
+    tulis(ws, `D${r}`, x.hari, { rata: 'center', fmt: '#,##0.##' });
+    tulis(ws, `E${r}`, { formula: `C${r}*D${r}`, result: x.usd }, { rata: 'right', fmt: FMT_USD });
+    tulis(ws, `F${r}`, { formula: `E${r}*$C$11`, result: x.usd * (hk?.tengah || 0) }, { rata: 'right', fmt: FMT_KURS });
+    kotak(ws, `A${r}:F${r}`, kotakTipis);
+    ws.getRow(r).height = 20;
+  });
+  let r = judul + 1 + ln.rincian.length;
+  const awalData = judul + 1;
+  const akhirData = r - 1;
+  const barisTotal = [];
+  if (ln.totalDalamNegeri > 0) {
+    tulis(ws, `A${r}:E${r}`, 'Hotel (rate luar provinsi) dan tujuan dalam negeri, rupiah tanpa kurs', { rata: 'left' });
+    tulis(ws, `F${r}`, Math.round(ln.totalDalamNegeri), { rata: 'right', fmt: FMT_KURS });
+    kotak(ws, `A${r}:F${r}`, kotakTipis);
+    barisTotal.push(r);
+    r += 1;
+  }
+  tulis(ws, `A${r}:D${r}`, 'Total', { bold: true, rata: 'center', fill: WARNA.total });
+  tulis(ws, `E${r}`, { formula: `SUM(E${awalData}:E${akhirData})`, result: ln.usd }, { bold: true, rata: 'right', fmt: FMT_USD, fill: WARNA.total });
+  const jumlahF = [`SUM(F${awalData}:F${akhirData})`, ...barisTotal.map((b) => `F${b}`)].join('+');
+  tulis(ws, `F${r}`, { formula: jumlahF, result: (hk?.rupiahLn || 0) + (hk?.dalamNegeri || 0) }, { bold: true, rata: 'right', fmt: FMT_KURS, fill: WARNA.total });
+  kotak(ws, `A${r}:F${r}`, kotakTebal, WARNA.total);
+  r += 1;
+  tulis(ws, `A${r}:E${r}`, 'Uang muka pada voucher (dibulatkan ke rupiah)', { bold: true, rata: 'center', fill: WARNA.judulKolom });
+  tulis(ws, `F${r}`, { formula: `ROUND(F${r - 1},0)`, result: hk?.total || 0 }, { bold: true, rata: 'right', fmt: '"Rp" #,##0', fill: WARNA.judulKolom });
+  kotak(ws, `A${r}:F${r}`, kotakTebal, WARNA.judulKolom);
+  ws.getRow(r).height = 22;
+
+  r += 2;
+  tulis(ws, `A${r}:F${r + 2}`, 'Catatan: hari berangkat dan hari tiba dihitung sebagian sesuai jam (persentase rate), sama seperti SPPD dalam negeri. Uang muka luar negeri dibayarkan 100% sekaligus dan sudah mencakup semua biaya perjalanan kecuali tiket. Selisih dengan biaya sebenarnya disesuaikan saat realisasi. Tarif uang harian mengikuti Tabel Satuan Biaya Uang Harian Perjalanan Dinas Luar Negeri (PD PEMA 002-20240801).', { size: 10, rata: 'left', bungkus: true, vAtas: true });
+  siapkanKertas(ws, `A1:F${r + 2}`);
+};
+
+// Satu file Excel berisi tab Voucher dan Tabel Biaya (dan tab Kurs untuk SPPD luar negeri); nama file mengikuti nama voucher ("UM SPPD No <kode> an <nama>.xlsx")
+export const unduhVoucherDanTabel = async (opsi) => {
+  const wb = bukuBaru();
+  const namaBerkas = await unduhVoucher({ ...opsi, bukuLuar: wb });
+  await unduhTabelBiaya({ sppd: opsi.sppd, ringkasan: opsi.ringkasan, data: opsi.data, ekstend: opsi.ekstend, unit: opsi.unit, bukuLuar: wb, kurs: opsi.kurs });
+  if (!opsi.unit && opsi.ringkasan?.luarNegeri && opsi.kurs) tambahTabKurs(wb, opsi);
 
   return simpan(wb, `${namaAman(namaBerkas)}.xlsx`);
 };

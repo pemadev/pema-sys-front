@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 import { kumpulkanBaris, periodeText } from './rincianAktual';
+import { kursPdf } from './kursDokumen';
 
 // PDF "Daftar Rincian Biaya Aktual Perjalanan Dinas" (dokumen R Biaya di halaman Doc), mengikuti lembar "Rincian" pada formulir keuangan
 // FPR-KEU-PEMA-06-02 (contoh: "21. Taufik Edi Zulkarnaini.xlsx"): kotak nomor dokumen, banner biru, identitas, tabel rincian, total, dan tanda tangan.
@@ -109,6 +110,8 @@ export const isiRincianBiayaPdf = (detail, logo, penandatangan = {}) => {
       table: { headerRows: 1, widths: [22, 92, 110, 88, 100, 40, 36, 62, 70, '*'], body: [kepala, ...isi, barisTotal] },
       layout: { hLineWidth: () => GARIS, vLineWidth: () => GARIS },
     },
+    // SPPD luar negeri: perhitungan USD -> rupiah dengan kurs BI
+    ...kursPdf(detail),
     {
       // hanya tanda tangan verifikasi realisasi: tanggal, kode QR TTE (placeholder bila belum disetujui), nama dan jabatan
       unbreakable: true,

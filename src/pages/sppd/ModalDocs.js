@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { siapkanTab, tampilkanBerkas, tutupTab } from '../../utils/bukaDokumen';
 import PropTypes from 'prop-types';
 import { Alert, Button, Card, Col, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader, Row } from 'reactstrap';
 import MaterialIcon from '@material/react-material-icon';
@@ -9,11 +8,13 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 import './ModalDocs.scss';
 import { QRCode } from 'react-qrcode-logo';
+import { siapkanTab, tampilkanBerkas, tutupTab } from '../../utils/bukaDokumen';
 import { alert } from '../../components/atoms/Toast';
 import logo from '../../assets/images/qrcode/qr-code-logo.png';
 import openSignedPdf from './openSignedPdf';
 import { poles, kakiHalaman } from './polesPdf';
 import { docRincianBiayaPdf } from './rincianBiayaPdf';
+import { catatanBelumVerifikasiHtml, gabungUang, kursHtml, teksKomponen, teksTotalTujuan } from './kursDokumen';
 import { barisSerahTerima, docSerahTerima } from './serahTerimaPdf';
 import logoRincianBiaya from '../../assets/images/logos/logo-rincian-biaya.png';
 import useAxios from '../../hooks/useAxios';
@@ -824,21 +825,23 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
             .map(
               (k) => `<tr>
             <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${k.nama}${k.catatan ? ` (${k.catatan})` : ''}</td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${k.kode === 'hotel' && !(k.dasar > 0) && detailSppd?.tujuan_sppd[i]?.share_with ? `Sharing dengan SPPD No. ${detailSppd?.tujuan_sppd[i]?.share_label}` : rupiah(k.dasar)}</td>
+            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${k.kode === 'hotel' && !(k.dasar > 0) && detailSppd?.tujuan_sppd[i]?.share_with ? `Sharing dengan SPPD No. ${detailSppd?.tujuan_sppd[i]?.share_label}` : teksKomponen(detailSppd?.tujuan_sppd[i], k, 'dasar', rupiah)}</td>
             <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${k.persen}%</td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${rupiah(k.jumlah)}</td>
+            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none">${teksKomponen(detailSppd?.tujuan_sppd[i], k, 'jumlah', rupiah)}</td>
           </tr>`,
             )
             .join('')}
           <tr>
             <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"><strong>Total</strong></td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"><strong>${rupiah(detailSppd?.tujuan_sppd[i]?.total_biaya)}</strong></td>
+            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"><strong>${teksTotalTujuan(detailSppd?.tujuan_sppd[i], detailSppd?.tujuan_sppd[i]?.total_biaya, rupiah)}</strong></td>
             <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"></td>
-            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"><strong>${rupiah(detailSppd?.tujuan_sppd[i]?.uang_muka)}</strong></td>
+            <td style="margin-bottom:5px; margin-top:4px; border-right:none;border-left:none"><strong>${teksTotalTujuan(detailSppd?.tujuan_sppd[i], detailSppd?.tujuan_sppd[i]?.uang_muka, rupiah)}</strong></td>
           </tr>
         </tbody>
       </table>
       <p style="font-size:10px">Tiket : ${detailSppd?.tujuan_sppd[i]?.rincian_uang_muka?.tiket?.ada ? `${rupiah(detailSppd.tujuan_sppd[i].rincian_uang_muka.tiket.jumlah)} (biaya aktual, dibayar ke vendor, tidak termasuk uang muka)` : 'biaya aktual, dibayar ke vendor (tidak termasuk uang muka)'}</p>
+
+      ${kursHtml(detailSppd?.tujuan_sppd[i])}
 
       ${detailSppd?.tujuan_sppd[i]?.rincian_uang_muka?.termin_aktif === false ? '' : `      <div data-pdfmake="{&quot;unbreakable&quot;:true}">
       <p style="margin-top:8"><strong>Termin Pembayaran Uang Muka${detailSppd?.tujuan_sppd?.length > 1 ? ` - ${detailSppd?.tujuan_sppd[i]?.detail_tujuan}` : ''}</strong></p>
@@ -907,12 +910,11 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
         <ol style="margin-top:-15;margin-bottom:-10">
     ${tets}
           </ol>
-          <p><strong>TOTAL SEMUA PERKIRAAN BIAYA : ${rupiah(
-          detailSppd?.perkiraan_total,
-        )}**</strong>
+          <p><strong>TOTAL SEMUA PERKIRAAN BIAYA : ${gabungUang(detailSppd, detailSppd?.perkiraan_total, rupiah)}**</strong>
           <br/>
-          <span>Total Semua Uang Muka : ${rupiah(detailSppd?.uang_muka)}***</span>
+          <span>Total Semua Uang Muka : ${gabungUang(detailSppd, detailSppd?.uang_muka, rupiah)}***</span>
           </p>
+          ${catatanBelumVerifikasiHtml(detailSppd)}
 
           <span style="font-size:10px; font-style:italic">* Persentase Rate hitungan biaya sesuai jam berangkat / tiba<br>
           ** Perkiraan biaya ini tidak termasuk tiket <br>*** Uang Muka = uang makan 100% + transportasi lokal 100% + hotel 100% + BBM 100% dari perkiraan biaya; komponen lain 0%; hotel dihitung per malam (jumlah hari - 1). Tiket dibayar sesuai biaya aktual. SPPD lebih dari 4 hari dibayar bertahap per 4 hari.</span>

@@ -20,6 +20,7 @@ import useAxios from '../../hooks/useAxios';
 import './style.scss';
 import { OPSI_TIKET, OPSI_HOTEL, OPSI_TRANSPORT } from './opsiSppd';
 import PilihanLayanan from './PilihanLayanan';
+import PilihNegara, { adalahLuarNegeri } from './PilihNegara';
 
 const EditSppd = ({
   wannaEdit,
@@ -44,6 +45,7 @@ const EditSppd = ({
   const [tujuans, setTujuans] = React.useState([]);
 
   const [kategori, setKategori] = React.useState('');
+  const [idNegara, setIdNegara] = React.useState('');
   const [jenis, setJenis] = React.useState('');
   const [dasar, setDasar] = React.useState('');
 
@@ -195,6 +197,11 @@ const EditSppd = ({
 
   const saveTujuan = (e) => {
     e.preventDefault();
+    const luarNegeri = adalahLuarNegeri(kategoris, kategori);
+    if (luarNegeri && !idNegara) {
+      alert('error', 'Pilih negara tujuan perjalanan dinas luar negeri');
+      return;
+    }
     if (
       jenis !== '' &&
       dasar !== '' &&
@@ -215,6 +222,7 @@ const EditSppd = ({
         p_us: uangSaku,
         p_hotel: hotel,
         kategori_sppd: kategori,
+        id_negara: luarNegeri ? idNegara : null,
         detail_tujuan: alamat,
         tugas_sppd: tugas,
         waktu_berangkat: wb,
@@ -235,6 +243,7 @@ const EditSppd = ({
       setBisnis('');
       setBiaya('');
       setKategori('');
+      setIdNegara('');
       setAlamat('');
       setRkap('');
       setUndangan('');
@@ -276,6 +285,7 @@ const EditSppd = ({
           p_us: item.p_us,
           p_hotel: item.p_hotel,
           kategori_sppd: item.id_kategori,
+          id_negara: item.id_negara || null,
           detail_tujuan: item.detail_tujuan,
           tugas_sppd: item.tugas,
           waktu_berangkat: dayjs(item.waktu_berangkat),
@@ -784,7 +794,10 @@ const EditSppd = ({
               style={{ width: '100%' }}
               variant="outlined"
               value={kategori}
-              onChange={(e) => setKategori(e.target.value)}
+              onChange={(e) => {
+                setKategori(e.target.value);
+                setIdNegara('');
+              }}
               select
               label="Tujuan Perjalanan Dinas"
             >
@@ -795,6 +808,9 @@ const EditSppd = ({
               ))}
             </TextField>
           </Box>
+
+          {/* luar negeri: admin memilih negara (per benua) agar tarif uang harian USD terarah */}
+          <PilihNegara kategoris={kategoris} kategori={kategori} value={idNegara} onChange={setIdNegara} />
 
           {kategori !== '' ? (
             <>

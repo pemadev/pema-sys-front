@@ -1,16 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import dayjs from 'dayjs';
 import PropTypes from 'prop-types';
-import { Button, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader } from 'reactstrap';
-import { PILIHAN_CHEQUE_GIRO } from './dokumenKeuangan';
+import { Alert, Button, FormGroup, Input, Label, Modal, ModalBody, ModalFooter, ModalHeader, Spinner } from 'reactstrap';
+import useAxios from '../../hooks/useAxios';
+import { PILIHAN_CHEQUE_GIRO, hitungKurs } from './dokumenKeuangan';
 
-// Dialog sebelum download voucher: pilih Petugas Transaksi (staf dan supervisor keuangan) dan Cheque / Giro.
-const PilihanVoucher = ({ data, unit, onTutup, onUnduh, proses }) => {
+const fmt = (n, d = 2) => Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Dialog sebelum download voucher: pilih Petugas Transaksi (staf dan supervisor keuangan), tanggal voucher, dan Cheque / Giro.
+// SPPD luar negeri: kurs tengah BI ((jual + beli) / 2) diambil untuk tanggal voucher yang dipilih dan dipakai menghitung uang muka dari USD.
+const PilihanVoucher = ({ data, unit, ringkasan, onTutup, onUnduh, proses }) => {
+  const api = useAxios();
   const daftar = data?.petugas || [];
+  const luarNegeri = !!ringkasan?.luarNegeri && !unit;
   const [petugas, setPetugas] = useState('');
   const [chequeGiro, setChequeGiro] = useState(PILIHAN_CHEQUE_GIRO[0]);
   const [nomorCheque, setNomorCheque] = useState('');
   const [tanggal, setTanggal] = useState(dayjs().format('YYYY-MM-DD'));
+  const [kurs, setKurs] = useState(null);
+  const [memuatKurs, setMemuatKurs] = useState(false);
+  const [galatKurs, setGalatKurs] = useState('');
 
   // bawaan: pengguna yang mengunduh bila ia staf/supervisor keuangan, jika tidak harus memilih
   useEffect(() => {
@@ -19,9 +28,41 @@ const PilihanVoucher = ({ data, unit, onTutup, onUnduh, proses }) => {
     setPetugas(sendiri ? sendiri.nama : '');
     setChequeGiro(PILIHAN_CHEQUE_GIRO[0]);
     setNomorCheque('');
-    setTanggal(dayjs().format('YYYY-MM-DD'));
+    // tanggal bawaan: hari ini; bila Keuangan sudah pernah mengunduh voucher SPPD ini, tanggal terakhir yang mereka set
+    setTanggal(data.kurs_voucher?.tanggal || dayjs().format('YYYY-MM-DD'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
+
+  // kurs BI menurut tanggal voucher (jeda singkat agar tidak memanggil BI di setiap ketikan; hasil di-cache server per tanggal)
+  useEffect(() => {
+    if (!data || !luarNegeri || !tanggal) return undefined;
+    let batal = false;
+    setKurs(null);
+    setGalatKurs('');
+    setMemuatKurs(true);
+    const t = setTimeout(() => {
+      api
+        .get(`dapi/sppd/kurs?tanggal=${tanggal}`, { timeout: 420000 })
+        .then((res) => {
+          if (!batal) setKurs(res.data.data);
+        })
+        .catch((err) => {
+          if (!batal) setGalatKurs(err?.response?.data?.message || 'Kurs BI tidak dapat diambil. Coba lagi.');
+        })
+        .finally(() => {
+          if (!batal) setMemuatKurs(false);
+        });
+    }, 600);
+
+    return () => {
+      batal = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, luarNegeri, tanggal]);
+
+  const hk = luarNegeri ? hitungKurs(ringkasan, kurs) : null;
+  const siap = !!petugas && (!luarNegeri || (!!kurs && !memuatKurs));
 
   return (
     <Modal isOpen={!!data} toggle={proses ? undefined : onTutup} centered>
@@ -41,8 +82,31 @@ const PilihanVoucher = ({ data, unit, onTutup, onUnduh, proses }) => {
         <FormGroup>
           <Label for="pv-tanggal">Tanggal Voucher</Label>
           <Input id="pv-tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-          <small className="text-muted">Tampil di kanan atas voucher. Bawaan: hari ini.</small>
+          <small className="text-muted">
+            Tampil di kanan atas voucher. Bawaan: hari ini{data?.kurs_voucher ? ', atau tanggal terakhir yang Anda set pada voucher ini' : ''}.
+            {luarNegeri ? ' Kurs BI untuk SPPD luar negeri mengikuti tanggal ini dan dicatat pada SPPD.' : ''}
+          </small>
         </FormGroup>
+        {luarNegeri ? (
+          <Alert color={galatKurs ? 'danger' : 'info'} className="py-2 mb-3">
+            <strong>Uang muka luar negeri (USD {fmt(ringkasan.luarNegeri.usd)})</strong>
+            {memuatKurs ? (
+              <div className="mt-1">
+                <Spinner size="sm" /> Mengambil kurs transaksi BI untuk {dayjs(tanggal).format('DD/MM/YYYY')}... (pertama kali bisa sampai 1-2 menit)
+              </div>
+            ) : null}
+            {galatKurs ? <div className="mt-1">{galatKurs}</div> : null}
+            {kurs && !memuatKurs ? (
+              <div className="mt-1" style={{ fontSize: '0.85rem' }}>
+                Kurs BI {dayjs(kurs.tanggal_kurs).format('DD/MM/YYYY')}
+                {kurs.cadangan ? ` (kurs tersimpan, BI tidak dapat dihubungi${kurs.alasan ? `: ${kurs.alasan}` : ''})` : ''}: jual Rp {fmt(kurs.jual)}, beli Rp {fmt(kurs.beli)}, tengah Rp {fmt(kurs.tengah)}
+                <br />
+                Uang muka = USD {fmt(ringkasan.luarNegeri.usd)} x Rp {fmt(kurs.tengah)}
+                {hk && hk.dalamNegeri > 0 ? ` + Rp ${fmt(hk.dalamNegeri, 0)} (hotel / dalam negeri)` : ''} = <strong>Rp {fmt(hk?.total, 0)}</strong>
+              </div>
+            ) : null}
+          </Alert>
+        ) : null}
         <FormGroup className="mb-0">
           <Label className="d-block">Cheque / Giro</Label>
           {PILIHAN_CHEQUE_GIRO.map((p) => (
@@ -75,7 +139,7 @@ const PilihanVoucher = ({ data, unit, onTutup, onUnduh, proses }) => {
         <Button color="secondary" outline onClick={onTutup} disabled={proses}>
           Batal
         </Button>
-        <Button color="primary" onClick={() => onUnduh({ petugas, chequeGiro, nomorCheque, tanggal })} disabled={proses || !petugas}>
+        <Button color="primary" onClick={() => onUnduh({ petugas, chequeGiro, nomorCheque, tanggal, kurs: luarNegeri ? kurs : null })} disabled={proses || !siap}>
           {proses ? 'Menyiapkan...' : 'Download'}
         </Button>
       </ModalFooter>
@@ -86,10 +150,11 @@ const PilihanVoucher = ({ data, unit, onTutup, onUnduh, proses }) => {
 PilihanVoucher.propTypes = {
   data: PropTypes.object,
   unit: PropTypes.object,
+  ringkasan: PropTypes.object,
   onTutup: PropTypes.func.isRequired,
   onUnduh: PropTypes.func.isRequired,
   proses: PropTypes.bool,
 };
-PilihanVoucher.defaultProps = { data: null, unit: null, proses: false };
+PilihanVoucher.defaultProps = { data: null, unit: null, ringkasan: null, proses: false };
 
 export default PilihanVoucher;
