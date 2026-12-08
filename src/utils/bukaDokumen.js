@@ -2,6 +2,8 @@
 //  - Android (Chrome) tidak punya pembaca PDF bawaan, dan Safari/iOS memblokir tab yang dibuka setelah proses asinkron. Karena itu:
 //    1. tab dibuka SEKARANG, saat tombol ditekan (siapkanTab), lalu diarahkan ke dokumen setelah siap (tampilkanBerkas);
 //    2. bila tab tidak tersedia (Android, diblokir, atau aplikasi terpasang/PWA), dokumen diunduh dengan nama berkas yang jelas.
+import { catatUnduh } from './aktivitas';
+
 const agen = () => (typeof navigator !== 'undefined' ? navigator.userAgent || '' : '');
 
 export const adalahAndroid = () => /Android/i.test(agen());
@@ -57,6 +59,8 @@ const unduhBlob = (url, namaFile) => {
  * @returns 'tab' | 'unduh'
  */
 export const tampilkanBerkas = (tab, blobUrl, namaFile = 'dokumen.pdf') => {
+  // dokumen dibuka atau diunduh: dicatat untuk Setting > Log Aktivitas
+  catatUnduh(namaFile);
   let hasil = 'unduh';
   try {
     if (tab && !tab.closed) {

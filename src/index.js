@@ -11,6 +11,10 @@ import { store } from './store/Store';
 import App from './App';
 import './data';
 import './assets/foto-karyawan.css';
+import { pasangIdPerangkat } from './utils/aktivitas';
+
+// ID perangkat (header X-Device-Id) dipasang sebelum permintaan pertama, termasuk login, untuk Setting > Log Aktivitas
+pasangIdPerangkat();
 
 const container = document.getElementById('root');
 const root = ReactDOMClient.createRoot(container);

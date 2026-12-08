@@ -6,6 +6,7 @@ import ThemeSelector from './layouts/theme/ThemeSelector';
 import Loader from './layouts/loader/Loader';
 import useCekSesi from './hooks/useCekSesi';
 import useLaporLokasi from './hooks/useLaporLokasi';
+import usePelacakAktivitas from './hooks/usePelacakAktivitas';
 
 const App = () => {
   const routing = useRoutes(Themeroutes);
@@ -13,6 +14,7 @@ const App = () => {
   const isMode = useSelector((state) => state.customizer.isDark);
   useCekSesi();
   useLaporLokasi();
+  usePelacakAktivitas();
   const timerRef = useRef();
   const intervalRef = useRef();
 

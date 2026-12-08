@@ -9,6 +9,7 @@ import AlurApproval from './AlurApproval';
 import BiayaSppd from './BiayaSppd';
 import LokasiUser from './LokasiUser';
 import AgenAiSetting from './AgenAiSetting';
+import LogAktivitas from './LogAktivitas';
 
 // Halaman yang dipilih dari menu dropdown Setting di sidebar (/setting/:tab)
 const HALAMAN = {
@@ -18,6 +19,7 @@ const HALAMAN = {
   alur: { judul: 'Alur Approval', Komponen: AlurApproval },
   biaya: { judul: 'Biaya & Ketetapan SPPD', Komponen: BiayaSppd },
   lokasi: { judul: 'Lokasi User', Komponen: LokasiUser },
+  aktivitas: { judul: 'Log Aktivitas', Komponen: LogAktivitas },
   'agen-ai': { judul: 'Alischa (asisten live chat)', Komponen: AgenAiSetting },
 };
 
