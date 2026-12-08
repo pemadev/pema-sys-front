@@ -54,6 +54,7 @@ const ListSurat = ({ listSurat, valueNow, refresh, type, update, status }) => {
     const [modal, setModal] = useState(false);
 
     const [typeLog, setTypeLog] = useState('');
+    const [subModal, setSubModal] = useState('');
 
     const toggleModal = () => setModal(!modal);
 
@@ -176,8 +177,10 @@ const ListSurat = ({ listSurat, valueNow, refresh, type, update, status }) => {
 
 
     const openLog = (id) => {
-        setDataIsi([])
+        setDataIsi(undefined)
+        setTypeLog('')
         const dt = listSurat?.find((p) => p.id === id);
+        setSubModal(dt?.nomor_surat || '')
         api
             .get(`dapi/eSign/logs/${dt?.no_document}`).then((res) => {
                 console.log(res.data.data);
@@ -188,7 +191,8 @@ const ListSurat = ({ listSurat, valueNow, refresh, type, update, status }) => {
     }
 
     const openApproval = (id) => {
-        setDataIsi([])
+        setDataIsi(undefined)
+        setSubModal(listSurat?.find((p) => p.id === id)?.nomor_surat || '')
         const dt = listSurat?.find((p) => p.id === id);
         api
             .get(`dapi/eSign/approval/${dt?.no_document}`).then((res) => {
@@ -399,7 +403,7 @@ Alasan (boleh kosong):`);
         })
     }
     const openRiwayat = (id) => {
-        setDataIsi([])
+        setDataIsi(undefined)
         setTypeLog('sm');
         api
             .get(`dapi/adm/suratmasuk/riwayat/${id}`).then((res) => {
@@ -964,7 +968,7 @@ Alasan (boleh kosong):`);
         approval: 'List Approval Dokumen',
         review: judulReview,
         paraf: judulReview,
-        dispo: `Disposisi Surat ${dataIsi?.nomor || ''}`.trim(),
+        dispo: `Disposisi Surat ${dataIsi?.nomor_surat || ''}`.trim(),
     }[isiModal] || '';
 
     return (
@@ -1007,14 +1011,16 @@ Alasan (boleh kosong):`);
                 }
             />
 
-            <Modal isOpen={modal} toggle={toggleModal} size="xl" className="tampilan-pro-modal">
+            <Modal isOpen={modal && isiModal === 'log'} toggle={toggleModal} size="lg" scrollable fullscreen="sm" className="ml-modal" contentClassName="ml-isi">
+                <ViewLogs type={typeLog} data={dataIsi} func1={openLembarDispo} toggle={toggleModal} sub={subModal} />
+            </Modal>
+            <Modal isOpen={modal && isiModal === 'approval'} toggle={toggleModal} size="lg" scrollable fullscreen="sm" className="ma-modal" contentClassName="ma-isi">
+                <Approval data={dataIsi} toggle={toggleModal} sub={subModal} />
+            </Modal>
+            <Modal isOpen={modal && isiModal !== 'log' && isiModal !== 'approval'} toggle={toggleModal} size="xl" className="tampilan-pro-modal">
                 <ModalHeader toggle={toggleModal}>{judulModal}</ModalHeader>
                 <ModalBody >
-                    {isiModal === 'log' ? (
-                        <ViewLogs type={typeLog} data={dataIsi} func1={openLembarDispo} />
-                    ) : isiModal === 'approval' ? (
-                        <Approval data={dataIsi} />
-                    ) : isiModal === 'review' ? (
+                    {isiModal === 'review' ? (
                         <Review data={dataIsi} refresh={refresh} closeModal={toggleModal} />
                     ) : isiModal === 'dispo' ? (
                         <Disposisi data={dataIsi} refresh={refresh} closeModal={toggleModal} />

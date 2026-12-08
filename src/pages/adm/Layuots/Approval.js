@@ -1,176 +1,96 @@
-import React, { useEffect } from "react";
+import React from 'react';
 import PropTypes from 'prop-types';
-import { Row, Col, Badge } from 'reactstrap';
+import MaterialIcon from '@material/react-material-icon';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
-import './Approval.scss';
-import Loader from "../../../layouts/loader/Loader";
+import Loader from '../../../layouts/loader/Loader';
+import labelLangkah from '../../sppd/labelLangkah';
+import '../../sppd/ModalApproval.css';
 
-const Approval = ({ data }) => {
-    useEffect(() => {
-        console.log(data);
-    })
+// status satu langkah: sama dengan Status Pengajuan SPPD
+const statusLangkah = (s) => {
+  if (s === 'approve') return { kelas: 'ma-selesai', ikon: 'check', teks: 'Disetujui' };
+  if (s === 'rejected' || s === 'reject') return { kelas: 'ma-ditolak', ikon: 'close', teks: 'Tidak disetujui' };
 
-    return (
-        <>
-            {data?.length > 0 ?
-                (<div className=" p-5">
-                    {data?.map((s) => (
-                        <div key={s.step}>
-                            {s.step % 2 !== 0 ? (
-                                <div >
-                                    <Row >
-                                        <Col lg={5}>
-                                            <div
-                                                className="process-box process-left"
-                                            >
-                                                <Row>
-                                                    <Col lg={5}>
-                                                        <div className="process-step">
-                                                            <p className="m-0 p-0">Step</p>
-                                                            <h2 className="m-0 p-0">{s.step.toString().padStart(2, '0')}</h2>
-                                                            <Badge
-                                                                color="secondary"
-                                                                className="badge-status"
-                                                                style={{ width: '100%' }}
-                                                            >
-                                                                {s.type}
-                                                            </Badge>
-                                                        </div>
-                                                    </Col>
-                                                    <Col lg={7}>
-                                                        <b>{s.first_name}</b>
-                                                        <br></br>
-                                                        <small>
-                                                            <i>
-                                                                {s.position_name?.substring(0, 22)}
-                                                                {s.position_name.length > 22 ? ' . . .' : ''}
-                                                            </i>
-                                                        </small>
-                                                        <br></br>
-                                                        <small
-                                                            className={
-                                                                s.status === 'approve'
-                                                                    ? 'text-success'
-                                                                    : s.status === 'rejected'
-                                                                        ? 'text-danger'
-                                                                        : 'text-muted'
-                                                            }
-                                                        >
-                                                            {!s.status
-                                                                ? 'Menunggu Persetujuan'
-                                                                : s.status === 'approve'
-                                                                    ? 'Disetujui '
-                                                                    : 'Tidak Disetujui'}{' '}
-                                                            <br></br>
-                                                            {!s.status ? ' ' : dayjs(s.updated_at).locale('id').format('dddd, DD MMMM YYYY HH:mm')}
-                                                        </small>
-                                                    </Col>
-                                                </Row>
-                                            </div>
-                                        </Col>
-                                        <Col lg={2}></Col>
-                                        <Col
-                                            lg={5}
-                                            className="d-none d-sm-none d-md-none d-lg-block"
-                                            style={{ position: 'relative' }}
-                                        >
-                                            <div
-                                                className={
-                                                    s.step === data.length
-                                                        ? 'process-point-right process-last'
-                                                        : 'process-point-right'
-                                                }
-                                            ></div>
-                                        </Col>
-                                    </Row>
+  return { kelas: 'ma-menunggu', ikon: 'schedule', teks: 'Menunggu persetujuan' };
+};
 
-                                    <br className="d-block d-md-block d-lg-none mt-5"></br>
-                                    <br className="d-block d-md-block d-lg-none mt-5"></br>
-                                </div>
-                            ) : (
-                                <div >
-                                    <Row >
-                                        <Col
-                                            lg={5}
-                                            className="d-none d-sm-none d-md-none d-lg-block"
-                                            style={{ position: 'relative' }}
-                                        >
-                                            {/* <div className="process-point-left"></div> */}
-                                            <div
-                                                className={
-                                                    s.step === data.length
-                                                        ? 'process-point-left process-last'
-                                                        : 'process-point-left'
-                                                }
-                                            ></div>
-                                        </Col>
-                                        <Col lg={2}></Col>
-                                        <Col lg={5}>
-                                            <div
-                                                className="process-box process-right"
-                                            >
-                                                <Row>
-                                                    <Col lg={5}>
-                                                        <div className="process-step ">
-                                                            <p className="m-0 p-0">Step</p>
-                                                            <h2 className="m-0 p-0">{s.step.toString().padStart(2, '0')}</h2>
-                                                            <Badge
-                                                                color="secondary"
-                                                                className="badge-status"
-                                                                style={{ width: '100%' }}
-                                                            >
-                                                                {s.type}
-                                                            </Badge>
-                                                        </div>
-                                                    </Col>
-                                                    <Col lg={7}>
-                                                        <b>{s.first_name}</b>
-                                                        <br></br>
-                                                        <small>
-                                                            <i>
-                                                                {s.position_name?.substring(0, 22)}
-                                                                {s.position_name?.length > 22 ? ' . . .' : ''}
-                                                            </i>
-                                                        </small>
-                                                        <br></br>
+const Approval = ({ data, toggle, sub }) => {
+  const langkah = Array.isArray(data) ? data : null;
+  const selesai = (langkah || []).filter((s) => s.status === 'approve').length;
+  const ditolak = (langkah || []).some((s) => s.status === 'rejected' || s.status === 'reject');
+  const berjalan = ditolak ? null : (langkah || []).find((s) => !s.status);
+  const persen = langkah && langkah.length ? Math.round((selesai / langkah.length) * 100) : 0;
 
-                                                        <small
-                                                            className={
-                                                                s.status === 'approve'
-                                                                    ? 'text-success'
-                                                                    : s.status === 'rejected'
-                                                                        ? 'text-danger'
-                                                                        : 'text-muted'
-                                                            }
-                                                        >
-                                                            {!s.status
-                                                                ? 'Menunggu Persetujuan'
-                                                                : s.status === 'approve'
-                                                                    ? 'Disetujui '
-                                                                    : 'Tidak Disetujui'}{' '}
-                                                            <br></br>
-                                                            {!s.status ? ' ' : dayjs(s.updated_at).locale('id').format('dddd, DD MMMM YYYY HH:mm')}
-                                                        </small>
-                                                    </Col>
-                                                </Row>
-                                            </div>
-                                        </Col>
-                                    </Row>
-                                    <br className="d-block d-md-block d-lg-none mt-5"></br>
-                                    <br className="d-block d-md-block d-lg-none mt-5"></br>
-                                </div>
-                            )}
-                        </div>
-                    ))}
-                </div>) : <Loader></Loader>}
+  return (
+    <>
+      <div className="ma-atas">
+        <div className="ma-judul-blok">
+          <span className="ma-judul">Status Persetujuan</span>
+          <span className="ma-sub">{sub}</span>
+        </div>
+        <button type="button" className="ma-tutup" onClick={toggle} aria-label="Tutup">
+          <MaterialIcon icon="close" />
+        </button>
+      </div>
 
-        </>
-    );
-}
+      {langkah && langkah.length > 0 ? (
+        <div className="ma-ringkas">
+          <div className="ma-ringkas-teks">
+            <strong>
+              {selesai} dari {langkah.length} langkah disetujui
+            </strong>
+            <span className={ditolak ? 'ma-t-ditolak' : berjalan ? 'ma-t-menunggu' : 'ma-t-selesai'}>
+              {ditolak ? 'Ada langkah yang tidak disetujui' : berjalan ? `Menunggu: ${labelLangkah(berjalan.type)}` : 'Seluruh persetujuan selesai'}
+            </span>
+          </div>
+          <div className="ma-bar" role="progressbar" aria-valuenow={persen} aria-valuemin={0} aria-valuemax={100}>
+            <span className={ditolak ? 'ma-bar-ditolak' : ''} style={{ width: `${persen}%` }} />
+          </div>
+        </div>
+      ) : null}
 
-Approval.propTypes = {
-    data: PropTypes.array
-}
+      <div className="ma-badan">
+        {langkah ? (
+          langkah.length ? (
+            <ol className="ma-alur">
+              {langkah.map((s) => {
+                const st = statusLangkah(s.status);
+                const sekarang = berjalan && berjalan.step === s.step && berjalan.type === s.type;
+
+                return (
+                  <li key={`${s.step}-${s.type}`} className={`${st.kelas}${sekarang ? ' ma-sekarang' : ''}`}>
+                    <span className="ma-penanda" aria-hidden="true">
+                      <MaterialIcon icon={st.ikon} />
+                    </span>
+                    <div className="ma-kartu">
+                      <div className="ma-kartu-atas">
+                        <strong className="ma-langkah">{labelLangkah(s.type)}</strong>
+                        {s.status === 'approve' ? null : <span className="ma-status">{st.teks}</span>}
+                      </div>
+                      <div className="ma-orang">{s.first_name}</div>
+                      {s.position_name ? <div className="ma-jabatan">{s.position_name}</div> : null}
+                      {s.status ? <div className="ma-waktu">{dayjs(s.updated_at).locale('id').format('dddd, DD MMMM YYYY HH:mm')}</div> : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <div className="ma-kosong">
+              <MaterialIcon icon="verified" />
+              <span>Belum ada langkah persetujuan</span>
+            </div>
+          )
+        ) : (
+          <Loader style={{ height: '50px!important' }} />
+        )}
+      </div>
+    </>
+  );
+};
+
+Approval.propTypes = { data: PropTypes.array, toggle: PropTypes.func, sub: PropTypes.string };
+Approval.defaultProps = { data: undefined, toggle: () => {}, sub: '' };
 
 export default Approval;
