@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import DataTable from 'react-data-table-component';
 import { Alert, Badge, Button, Input, Modal, ModalBody, ModalFooter, ModalHeader } from 'reactstrap';
+import { confirmAlert } from 'react-confirm-alert';
+import 'react-confirm-alert/src/react-confirm-alert.css';
 import useAuth from '../../hooks/useAuth';
 import useAxios from '../../hooks/useAxios';
 import { alert } from '../../components/atoms/Toast';
@@ -162,6 +164,10 @@ const ListPengajuan = ({
   const labelRealisasi = (row) => (row.realisasi_status ? 'Edit Realisasi' : 'Realisasi');
   // tidak bisa di-void lagi setelah verifikasi realisasi selesai atau bila sudah void
   const bisaVoid = (row) => value === '1' && !row.void && row.realisasi_status !== 'verified';
+  // SPPD yang sudah approved tetap bisa diubah (Update) selama realisasinya belum diupload; setelah itu hanya Ekstend
+  const bisaUbahSetelahApprove = (row) => row.current_status === 'signed' && !row.realisasi_status && !row.void;
+  // tombol Update tampil untuk SPPD yang belum approved, atau yang sudah approved tetapi belum direalisasi
+  const adaUpdate = (row) => row.current_status !== 'signed' || bisaUbahSetelahApprove(row);
 
   const [search, setSearch] = React.useState('');
   const [listP, setListP] = React.useState([]);
@@ -243,16 +249,43 @@ const ListPengajuan = ({
 
 
   const update = (row) => {
-    if (row.current_status === 'signed') {
-      extend(row); // Panggil extend di sini
-    } else {
+    if (row.current_status !== 'signed') {
       updateForm(row);
+
+      return;
     }
+    // SPPD yang sudah approved hanya boleh diubah sebelum ada extend, Hotel 30%, proses tiket Umum, proses uang muka Keuangan, atau realisasi:
+    // dicek di server lebih dulu supaya pengguna tidak mengisi form lalu ditolak
+    api
+      .get(`dapi/sppd/pengajuan/${row.id}/bisa-diubah`)
+      .then((res) => {
+        const d = res.data.data;
+        if (!d.bisa) {
+          alert('error', d.alasan);
+
+          return;
+        }
+        // isi berubah, jadi persetujuan dibatalkan dan diulang dari awal (trigger database pada update SPPD)
+        confirmAlert({
+          title: 'Ubah SPPD yang sudah disetujui?',
+          message: 'Seluruh persetujuan yang sudah ada akan dibatalkan dan SPPD harus disetujui ulang dari awal. Lanjutkan?',
+          buttons: [
+            { label: 'Ya, ubah', onClick: () => updateForm(row) },
+            { label: 'Batal' },
+          ],
+        });
+      })
+      .catch((err) => alert('error', err?.response?.data?.message || 'Gagal memeriksa SPPD'));
   };
+  // perpanjangan hari / tujuan baru untuk SPPD yang sudah approved
+  const perpanjang = (row) => extend(row);
   // label tombol aksi per baris (harus sama dengan yang dirender di kolom Actions) untuk mengukur lebar kolom
   const labelsAksi = (row) => {
     const l = [];
-    if (value === '1' && !row.void) l.push(row.current_status !== 'signed' ? 'Update' : 'Ekstend');
+    if (value === '1' && !row.void) {
+      if (adaUpdate(row)) l.push('Update');
+      if (row.current_status === 'signed') l.push('Ekstend');
+    }
     if (row.current_status === 'signed' && value === '1' && !row.void) l.push('Hotel 30%');
     l.push('Detail', 'Approval', 'Logs');
     if (value === '3') l.push('Review');
@@ -271,7 +304,8 @@ const ListPengajuan = ({
     if (value === '3') a.push({ label: 'Review', warna: 'primary', jalan: () => toggleR(row) });
     if (value === '4' && !modeSelesai && !modeKeuangan) a.push({ label: 'Process', ikon: 'play_circle', warna: 'info', jalan: () => done(row) });
     if (value === '4' && modeSelesai) a.push({ label: 'Ubah Tiket', ikon: 'confirmation_number', warna: 'info', jalan: () => ubah(row) });
-    if (value === '1' && !row.void) a.push({ label: row.current_status !== 'signed' ? 'Update' : 'Ekstend', ikon: 'edit', warna: 'danger', jalan: () => update(row) });
+    if (value === '1' && !row.void && adaUpdate(row)) a.push({ label: 'Update', ikon: 'edit', warna: 'danger', jalan: () => update(row) });
+    if (value === '1' && !row.void && row.current_status === 'signed') a.push({ label: 'Ekstend', ikon: 'edit', warna: 'danger', jalan: () => perpanjang(row) });
     if (row.current_status === 'signed' && value === '1' && !row.void) a.push({ label: 'Hotel 30%', ikon: 'hotel', warna: 'dark', jalan: () => toggle3(row) });
     if (Number(row.jumlah_ekstend) > 0 && !row.void) a.push({ label: 'Batalkan Extend', ikon: 'event_busy', warna: 'danger', jalan: () => setBatalRow(row) });
     a.push({ label: 'Detail', ikon: 'info', warna: 'dark', jalan: () => toggleDetail(row) });
@@ -308,17 +342,13 @@ const ListPengajuan = ({
       // tab Review: tombol Review (jenis persetujuan sebagai tulisan kecil di bawahnya) dan More untuk aksi lainnya
       selector: (row) => (value === '3' ? <AksiBaris aksi={aksiBaris(row)} ketUtama={labelLangkahSingkat(row.current_type)} labelLain="More" /> : value === '2' ? <AksiBaris aksi={aksiSppdSaya(row)} labelLain="More" seragam /> : adalahAdmin ? <AksiBaris aksi={aksiBaris(row)} semuaDiMenu={value === '1'} ketUtama={value === '4' && !modeSelesai && !modeKeuangan ? jenisProses(row) || undefined : undefined} /> : (
         <>
-          {value === '1' && !row.void ? (
-            <Button
-              className="me-2"
-              size="sm"
-              outline
-              color="danger"
-              tag="input"
-              type="reset"
-              value={row.current_status !== 'signed' ? 'Update' : 'Ekstend'}
-              onClick={() => update(row)}
-            />
+          {value === '1' && !row.void && adaUpdate(row) ? (
+            <Button className="me-2" size="sm" outline color="danger" tag="input" type="reset" value="Update" onClick={() => update(row)} />
+          ) : (
+            ''
+          )}
+          {value === '1' && !row.void && row.current_status === 'signed' ? (
+            <Button className="me-2" size="sm" outline color="danger" tag="input" type="reset" value="Ekstend" onClick={() => perpanjang(row)} />
           ) : (
             ''
           )}
