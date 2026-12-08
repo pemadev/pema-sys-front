@@ -7,11 +7,15 @@ import { Alert, Button, InputGroup, Badge } from 'reactstrap';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Checkbox from '@mui/material/Checkbox';
 import { QRCode } from 'react-qrcode-logo';
+import { confirmAlert } from 'react-confirm-alert';
+import 'react-confirm-alert/src/react-confirm-alert.css';
 // import { Navigate } from 'react-router-dom';
 import useAxios from '../../hooks/useAxios';
 import FMerge from './Fungsi/FMerge';
 import GenerateSurat from './Fungsi/Generate';
 import SuratEditor from './Fungsi/SuratEditor';
+import SuratEditorV2 from './Fungsi/suratv2/SuratEditorV2';
+import { adalahSuratV2, bukaBungkusSurat, bungkusSurat } from './Fungsi/suratv2/gaya';
 import Loader from '../../layouts/loader/Loader';
 import PdfToBase64 from './Fungsi/PdfToBase64';
 import { alert } from '../../components/atoms/Toast';
@@ -49,9 +53,49 @@ const TulisSurat = ({ divisis, mydivisi, refresh, func1, detailSurat, updateForm
 
   // isi yang hanya spasi (editor menyimpan isi kosong sebagai ' ') dianggap kosong: pakai isi dari server saat edit, atau teks awal
   const adaIsi = (teks) => typeof teks === 'string' && teks.replace(/&nbsp;|\s|<[^>]*>/g, '') !== '';
-  const [isiSurat, setIsiSurat] = useState(
-    adaIsi(dataSurat?.isiSurat) ? dataSurat.isiSurat : adaIsi(detailSurat?.isiSurat) ? detailSurat.isiSurat : 'Dengan Hormat',
-  );
+  const isiTersimpan = adaIsi(dataSurat?.isiSurat) ? dataSurat.isiSurat : adaIsi(detailSurat?.isiSurat) ? detailSurat.isiSurat : null;
+  const [isiSurat, setIsiSurat] = useState(isiTersimpan || bungkusSurat('<p>Dengan Hormat,</p><p></p>'));
+  // surat baru memakai editor baru (v2). Surat lama (draft atau yang diedit, isinya bukan v2) tetap memakai editor lama dan isinya tidak diubah,
+  // kecuali pengguna sendiri memilih pindah ke editor baru (bisa dikembalikan ke isi asli)
+  const [modeEditor, setModeEditor] = useState(!isiTersimpan || adalahSuratV2(isiTersimpan) ? 'v2' : 'lama');
+  const [isiLamaAsal, setIsiLamaAsal] = useState(null);
+  const [kunciEditor, setKunciEditor] = useState(0);
+  const [sinkronAwal, setSinkronAwal] = useState(false);
+  const pindahKeEditorBaru = () =>
+    confirmAlert({
+      title: 'Pindah ke editor baru?',
+      message: 'Isi surat dikonversi dan bisa tampil sedikit berbeda dari aslinya; periksa pratinjau PDF sebelum Submit. Anda masih bisa mengembalikannya ke isi asli.',
+      buttons: [
+        {
+          label: 'Ya, pindah',
+          onClick: () => {
+            setIsiLamaAsal(isiSurat);
+            setSinkronAwal(true);
+            setModeEditor('v2');
+            setKunciEditor((k) => k + 1);
+          },
+        },
+        { label: 'Batal' },
+      ],
+    });
+  const kembaliKeIsiAsli = () =>
+    confirmAlert({
+      title: 'Kembalikan ke isi asli?',
+      message: 'Isi surat kembali seperti sebelum dikonversi (editor lama). Perubahan yang dibuat di editor baru akan hilang.',
+      buttons: [
+        {
+          label: 'Ya, kembalikan',
+          onClick: () => {
+            setIsiSurat(isiLamaAsal);
+            setIsiLamaAsal(null);
+            setSinkronAwal(false);
+            setModeEditor('lama');
+            setKunciEditor((k) => k + 1);
+          },
+        },
+        { label: 'Batal' },
+      ],
+    });
   const [mergedSurat, setMergedSurat] = useState('');
 
   const [loading, setLoading] = useState(false);
@@ -232,7 +276,7 @@ const TulisSurat = ({ divisis, mydivisi, refresh, func1, detailSurat, updateForm
 
     setLoading(true);
     const allData = {
-      ...dataSurat, fileLampiran, type: 'main'
+      ...dataSurat, isiSurat, fileLampiran, type: 'main'
     }
 
     await api.post(modeBackdate ? `dapi/adm/backdate/ajukan` : `dapi/adm/insert`, allData).then(async (res) => {
@@ -267,7 +311,7 @@ const TulisSurat = ({ divisis, mydivisi, refresh, func1, detailSurat, updateForm
   const update = async () => {
     setLoading(true);
     const allData = {
-      ...dataSurat, fileLampiran, type: 'main'
+      ...dataSurat, isiSurat, fileLampiran, type: 'main'
     }
     await api.post(`dapi/adm/update`, allData).then((res) => {
       console.log(res?.data);
@@ -544,14 +588,47 @@ const TulisSurat = ({ divisis, mydivisi, refresh, func1, detailSurat, updateForm
 
       {berang === 'form2' ? (
         <Box className="pe-4 ps-4 mt-5">
-          {isiSurat !== '' && (
-            <SuratEditor
-              apiKey="wsaajswvlat7i5hpef2b0yqpalytaz042xu9j0djrz6sbpwr"
-              value={isiSurat}
-              onChange={(content) =>
-                content === '' ? setIsiSurat(' ') : setIsiSurat(content.replace(/(<br\s*\/?>\s*)+<table/gi, '<table'))
-              }
-            />
+          {modeEditor === 'v2' ? (
+            <>
+              {isiLamaAsal !== null && (
+                <Alert color="warning" className="mb-2 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                  <span>Isi surat ini dikonversi dari editor lama. Periksa pratinjau PDF sebelum Submit.</span>
+                  <Button size="sm" color="warning" outline onClick={kembaliKeIsiAsli}>
+                    Kembalikan ke isi asli
+                  </Button>
+                </Alert>
+              )}
+              <SuratEditorV2
+                key={kunciEditor}
+                // isi terkini: v2 dibuka dari pembungkusnya; isi lama yang baru dikonversi dibaca editor dari HTML aslinya, lalu langsung disinkronkan menjadi v2
+                value={adalahSuratV2(isiSurat) ? bukaBungkusSurat(isiSurat) : isiSurat}
+                sinkronAwal={sinkronAwal}
+                kopKeterangan="Kop surat, nomor, perihal, dan 'Kepada Yth' ditambahkan otomatis pada PDF."
+                onChange={(html) => {
+                  setIsiSurat(bungkusSurat(html));
+                  setSinkronAwal(false);
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <Alert color="info" className="mb-2 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span>Surat ini dibuat dengan editor lama dan tetap memakai editor lama agar tampilannya tidak berubah.</span>
+                <Button size="sm" color="info" outline onClick={pindahKeEditorBaru}>
+                  Pindah ke editor baru
+                </Button>
+              </Alert>
+              {isiSurat !== '' && (
+                <SuratEditor
+                  key={kunciEditor}
+                  apiKey="wsaajswvlat7i5hpef2b0yqpalytaz042xu9j0djrz6sbpwr"
+                  value={isiSurat}
+                  onChange={(content) =>
+                    content === '' ? setIsiSurat(' ') : setIsiSurat(content.replace(/(<br\s*\/?>\s*)+<table/gi, '<table'))
+                  }
+                />
+              )}
+            </>
           )}
           <Box className="mb-3 mt-5" style={{ display: 'flex' }}>
             <div className="d-flex flex-wrap justify-content-end gap-2" style={{ marginLeft: 'auto' }}>

@@ -1,6 +1,8 @@
 import pdfMake from 'pdfmake/build/pdfmake';
 import htmlToPdfmake from 'html-to-pdfmake';
 import { tidySuratHtml } from './wordHtml';
+import { adalahSuratV2 } from './suratv2/gaya';
+import htmlSuratKePdfmake from './suratv2/htmlKePdfmake';
 import image from '../../../assets/image';
 // import draft from '../../../assets/images/surat/160133.png';
 import Terbilang from './Terbilang';
@@ -60,6 +62,8 @@ const translateText = (input) => {
 
 const GenerateSurat = (dataSurat, htmlRef) => {
   return new Promise((resolve, reject) => {
+    // isi surat yang dibuat editor baru (bertanda v2) dibuat oleh pengonversi sendiri; surat lama (tanpa penanda) memakai jalur lama di bawah, tidak berubah
+    const isiV2 = adalahSuratV2(dataSurat?.isiSurat);
     pdfMake.vfs = pdfFonts.pdfMake.vfs;
     pdfMake.fonts = {
       Archivo: {
@@ -106,7 +110,7 @@ const GenerateSurat = (dataSurat, htmlRef) => {
             ${dataSurat?.bhs === 'id' ? `<br>di - <br>
             <span>          Tempat</span>` : ''}
         </div>
-       <span style="line-height: 1.3; text-align:justify">  ${tidySuratHtml(dataSurat?.isiSurat)}</span>
+       ${isiV2 ? '' : `<span style="line-height: 1.3; text-align:justify">  ${tidySuratHtml(dataSurat?.isiSurat)}</span>`}
   
       `;
 
@@ -155,6 +159,7 @@ const GenerateSurat = (dataSurat, htmlRef) => {
           pageMargins: [50, 70, 50, 70],
           content: [
             pdfContent,
+            ...(isiV2 ? [{ stack: htmlSuratKePdfmake(dataSurat.isiSurat), margin: [0, 8, 0, 0] }] : []),
 
             {
               stack: [
