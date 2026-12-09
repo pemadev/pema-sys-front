@@ -3,7 +3,7 @@ import { Alert, Badge, Button, Card, CardBody, CardText, CardTitle, Input } from
 import HalamanPro from '../../components/HalamanPro';
 import useAxios from '../../hooks/useAxios';
 
-// Atur tampilan Dashboard TV: urutan bagian (naik/turun) dan tampil/sembunyi. Hanya untuk role PICDashboard.
+// Atur tampilan Dashboard TV: urutan bagian (naik/turun) dan tampil/sembunyi. Hanya untuk SuperAdmin.
 const PengaturanDashboardTv = () => {
   const api = useAxios();
   const [slides, setSlides] = useState([]);

@@ -3,6 +3,7 @@ import MaterialIcon from '@material/react-material-icon';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 import useAxios from '../../hooks/useAxios';
+import usePopupTunggal from '../../hooks/usePopupTunggal';
 import renderMarkdown from './renderMarkdown';
 import ProsesAi from './ProsesAi';
 import { JENIS_TERIMA, MAKS_LAMPIRAN, bacaLampiran, susunRiwayat, ukuranTeks } from './lampiran';
@@ -64,6 +65,7 @@ const uraiAliran = (mentah) => {
 const AgenAi = () => {
   const api = useAxios();
   const [buka, setBuka] = useState(false);
+  usePopupTunggal('alischa', buka, () => setBuka(false));
   const [penuh, setPenuh] = useState(false); // panel dibuka layar penuh
   const [percakapanId, setPercakapanId] = useState(null); // id percakapan di riwayat server (diterima dari status akhir jawaban)
   const [pesan, setPesan] = useState([]); // { id, role, text, attachments, status? }

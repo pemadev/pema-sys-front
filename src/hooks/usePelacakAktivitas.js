@@ -30,6 +30,9 @@ const labelHalaman = (path) => {
   return terbaik ? `${PETA_MENU.get(terbaik)} (${path})` : path;
 };
 
+// hanya Setting > Lokasi User dan Alischa (riwayat) yang tidak dicatat saat dibuka SuperAdmin
+const HALAMAN_SETTING = ['/setting/lokasi', '/setting/agen-ai'];
+
 // Mencatat buka menu (perpindahan halaman) dan unduhan untuk Setting > Log Aktivitas. Dipasang sekali di App.
 const usePelacakAktivitas = () => {
   const { auth } = useContext(AuthContext);
@@ -39,6 +42,8 @@ const usePelacakAktivitas = () => {
   const tokenRef = useRef(auth?.token);
   tokenRef.current = auth?.token;
   const sudahLogin = !!auth?.token;
+  const rolesRef = useRef([]);
+  rolesRef.current = auth?.user?.roles || [];
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -56,6 +61,8 @@ const usePelacakAktivitas = () => {
   useEffect(() => {
     // halaman sebelum login (login, lupa password, tautan publik) tidak dicatat
     if (!sudahLogin || pathname.startsWith('/auth')) return;
+    // SuperAdmin membuka Lokasi User atau Alischa: tidak dicatat; halaman Setting dan aktivitas SuperAdmin lainnya tetap dicatat
+    if (rolesRef.current.includes('SuperAdmin') && HALAMAN_SETTING.some((h) => pathname === h || pathname.startsWith(`${h}/`))) return;
     catatAktivitas('menu', `Buka menu: ${labelHalaman(pathname)}`, pathname);
   }, [pathname, sudahLogin]);
 };

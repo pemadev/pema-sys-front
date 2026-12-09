@@ -3,9 +3,11 @@ import './Bell.scss';
 import MaterialIcon from '@material/react-material-icon';
 import PropTypes from 'prop-types';
 import NotificationList from './NotificationList';
+import usePopupTunggal from '../../hooks/usePopupTunggal';
 
 const Bell = ({ setShowTask, setTaskId, data, refetch }) => {
   const [openNotif, setOpenNotif] = useState(false);
+  usePopupTunggal('notifikasi', openNotif, () => setOpenNotif(false));
 
   return (
     <>

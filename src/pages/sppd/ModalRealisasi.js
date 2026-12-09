@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import TextField from '@mui/material/TextField';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -14,6 +14,8 @@ import { alert } from '../../components/atoms/Toast';
 import Loader from '../../layouts/loader/Loader';
 import rupiah from '../../utils/rupiah';
 import useAxios from '../../hooks/useAxios';
+import { AuthContext } from '../../context/AuthContext';
+import { bacaDraft, hapusDraft, simpanDraft } from './draftRealisasi';
 import { bacaBukti } from './bacaBukti';
 import { DOK_RILL, pdfRillBase64 } from './pernyataanRill';
 import { unduhTemplateRillDocx } from './pernyataanRillDocx';
@@ -145,6 +147,12 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
   const [slotWaktu, setSlotWaktu] = useState([]); // faktor hari pertama/terakhir menurut jam (master_times)
   const [tujuan, setTujuan] = useState([]);
   const nomor = useRef(0);
+  const { auth } = useContext(AuthContext);
+  const idPengguna = auth?.user?.id ?? auth?.user?.employe_id ?? '';
+  const [draftInfo, setDraftInfo] = useState(null); // { waktu } bila isi form dipulihkan dari draft
+  const [muatUlang, setMuatUlang] = useState(0);
+  const abaikanDraft = useRef(false);
+  const draftSiap = useRef(false); // draft baru boleh disimpan setelah form selesai dimuat (dan draft lama dipulihkan)
 
   dayjs.locale('id');
   const api = useAxios();
@@ -162,6 +170,7 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
   };
 
   useEffect(() => {
+    draftSiap.current = false;
     if (modalRe && sppdDetail) {
       setIdSppd(sppdDetail.id);
       api.get(`dapi/sppd/pengajuan/${sppdDetail?.id}`).then((res) => {
@@ -237,12 +246,63 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
             }));
           }
         });
-        setTujuan(tj);
+        // draft otomatis: isian dan berkas yang belum disubmit dipulihkan
+        (abaikanDraft.current ? Promise.resolve(null) : bacaDraft(idPengguna, sppdDetail.id)).then((d) => {
+          abaikanDraft.current = false;
+          if (d && Array.isArray(d.tujuan) && d.tujuan.length) {
+            tj.forEach((t) => {
+              const x = d.tujuan.find((y) => String(y.id) === String(t.id));
+              if (!x) return;
+              t.rill_wb = dayjs(x.rill_wb);
+              t.rill_wt = dayjs(x.rill_wt);
+              if (x.rincian) t.rincian = x.rincian;
+              if (x.pengesahan) t.pengesahan = x.pengesahan;
+            });
+            if (d.pernyataan) setPernyataan(d.pernyataan);
+            setRillMode(d.rillMode || 'manual');
+            setEmailRill(d.emailRill || '');
+            setDoc(d.doc || '');
+            setDocName(d.docName || '');
+            setDraftInfo({ waktu: d.waktu });
+          } else {
+            setDraftInfo(null);
+          }
+          setTujuan(tj);
+          draftSiap.current = true;
+        });
       });
     } else {
       setDetailSppd(null);
     }
-  }, [modalRe, sppdDetail]);
+  }, [modalRe, sppdDetail, muatUlang]);
+
+  // ---- draft otomatis: tersimpan di browser begitu ada berkas baru yang dipilih (atau laporan PDF); dihapus setelah submit
+  useEffect(() => {
+    if (!modalRe || !idSppd || !draftSiap.current || tujuan.length === 0) return undefined;
+    const adaBaru = (f) => !!f?.bukti;
+    const ada =
+      !!doc ||
+      adaBaru(pernyataan) ||
+      tujuan.some((t) => adaBaru(t.pengesahan) || Object.values(t.rincian || {}).some((daftar) => (daftar || []).some((b) => (b.files || []).some(adaBaru) || adaBaru(b.boarding))));
+    if (!ada) {
+      hapusDraft(idPengguna, idSppd);
+      setDraftInfo(null);
+
+      return undefined;
+    }
+    const waktu = setTimeout(() => {
+      simpanDraft(idPengguna, idSppd, {
+        tujuan: tujuan.map((t) => ({ id: t.id, rill_wb: dayjs(t.rill_wb).toISOString(), rill_wt: dayjs(t.rill_wt).toISOString(), rincian: t.rincian, pengesahan: t.pengesahan })),
+        pernyataan,
+        rillMode,
+        emailRill,
+        doc,
+        docName,
+      }).catch(() => {}); // draft gagal disimpan (mis. penyimpanan browser penuh): form tetap bisa dipakai
+    }, 1000);
+
+    return () => clearTimeout(waktu);
+  }, [tujuan, pernyataan, rillMode, emailRill, doc, docName, modalRe, idSppd]);
 
   // tiket yang sudah diupload divisi umum untuk satu tujuan: tidak perlu diunggah lagi di realisasi
   const tiketUmum = (t) => (detailSppd?.proses_tiket || []).filter((x) => String(x.id_tujuan) === String(t?.id) && x.file);
@@ -529,6 +589,8 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
           const awal = sudahAda ? 'Realisasi SPPD berhasil diperbarui' : 'Realisasi SPPD Berhasil';
           const pesanRill = res.data.data?.rill_pesan;
           alert('success', rillDigitalAktif ? `${awal}. Approval realisasi menunggu tanda tangan pelaksana SPPD.${pesanRill ? ` ${pesanRill}` : ''}` : awal);
+          hapusDraft(idPengguna, idSppd);
+          setDraftInfo(null);
           toggleRe();
           setDoc('');
           setDocName('');
@@ -871,6 +933,25 @@ const ModalRealisasi = ({ modalRe, toggleRe, sppdDetail }) => {
       </ModalHeader>
       {detailSppd ? (
         <ModalBody>
+          {draftInfo ? (
+            <div className="rl-catatan">
+              <MaterialIcon icon="save" />
+              <span>
+                Draft dipulihkan (tersimpan otomatis {dayjs(draftInfo.waktu).format('DD MMM YYYY HH:mm')}). Perubahan dan berkas yang Anda pilih disimpan otomatis di browser ini sampai realisasi disubmit.{' '}
+                <button
+                  type="button"
+                  className="rl-ikon"
+                  style={{ width: 'auto', padding: '0 8px' }}
+                  onClick={() => {
+                    abaikanDraft.current = true;
+                    hapusDraft(idPengguna, idSppd).then(() => setMuatUlang((n) => n + 1));
+                  }}
+                >
+                  Buang draft
+                </button>
+              </span>
+            </div>
+          ) : null}
           <div className="rl-catatan">
             <MaterialIcon icon="info" />
             <span>

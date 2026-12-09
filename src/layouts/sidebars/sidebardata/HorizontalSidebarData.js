@@ -28,12 +28,8 @@ const SidebarData = [
         allowedRoles: ['Staff', 'Manager'],
         icon: <MaterialIcon icon="work_history" />,
       },
-      {
-        title: 'Timeline',
-        href: '/timeline',
-        allowedRoles: ['Staff', 'Manager'],
-        icon: <MaterialIcon icon="timeline" />,
-      },
+      // Menu Timeline disembunyikan (halaman /timeline tetap ada di Router dan bisa dibuka lewat alamatnya):
+      // { title: 'Timeline', href: '/timeline', allowedRoles: ['Staff', 'Manager'], icon: <MaterialIcon icon="timeline" /> },
       {
         title: 'Daily',
         href: '/daily',
@@ -177,23 +173,6 @@ const SidebarData = [
     perluAksesRenbis: true,
   },
 
-  { caption: 'Report' },
-  {
-    title: 'Report',
-    id: 10,
-    icon: <MaterialIcon icon="assignment" />,
-    allowedRoles: ['PICDashboard'],
-    collapisble: true,
-    children: [
-      {
-        title: 'Atur Dashboard TV',
-        href: '/pengaturan-dashboard-tv',
-        allowedRoles: ['PICDashboard'],
-        icon: <MaterialIcon icon="tv" />,
-      },
-    ],
-  },
-
   {
     title: 'Setting',
     id: 13,
@@ -208,6 +187,7 @@ const SidebarData = [
       { title: 'Biaya & Ketetapan SPPD', href: '/setting/biaya', icon: <MaterialIcon icon="payments" />, allowedRoles: ['SuperAdmin'] },
       { title: 'Lokasi User', href: '/setting/lokasi', icon: <MaterialIcon icon="public" />, allowedRoles: ['SuperAdmin'] },
       { title: 'Log Aktivitas', href: '/setting/aktivitas', icon: <MaterialIcon icon="history" />, allowedRoles: ['SuperAdmin'] },
+      { title: 'Atur Dashboard TV', href: '/pengaturan-dashboard-tv', icon: <MaterialIcon icon="tv" />, allowedRoles: ['SuperAdmin'] },
       { title: 'Alischa (asisten live chat)', href: '/setting/agen-ai', icon: <MaterialIcon icon="smart_toy" />, allowedRoles: ['SuperAdmin'] },
     ],
   },

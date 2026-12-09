@@ -154,7 +154,7 @@ const inProgressTaskAllowedRoles = ['Director'];
 const ApprovalTenderAllowedRoles = ['Manager'];
 const PengajuanAllowedRoles = ['AdminPengajuan', 'ManagerUmum', 'DirekturUmumKeuangan', 'Presdir'];
 const SuperAdminRoles = ['SuperAdmin'];
-const DashboardTvRoles = ['PICDashboard'];
+const DashboardTvRoles = ['SuperAdmin'];
 
 /*****Routes******/
 const ThemeRoutes = [

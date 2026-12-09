@@ -3,6 +3,7 @@ import MaterialIcon from '@material/react-material-icon';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import useAxios from '../../hooks/useAxios';
+import usePopupTunggal from '../../hooks/usePopupTunggal';
 import { fotoKaryawan, onAvatarError } from '../../utils/defaultAvatar';
 import {
   ambilKunciLokal,
@@ -26,6 +27,7 @@ const ChatWidget = () => {
   const api = useAxios();
   const qc = useQueryClient();
   const [buka, setBuka] = useState(false);
+  usePopupTunggal('pesan', buka, () => setBuka(false));
   const [cari, setCari] = useState('');
   const [tujuanId, setTujuanId] = useState(null);
   const [grupId, setGrupId] = useState(null);
