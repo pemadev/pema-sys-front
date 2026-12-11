@@ -480,9 +480,10 @@ const ThemeRoutes = [
   // dgdsgsdg
   // gdlkj
   {
+    // hasil pindai QR label aset: wajib login (setelah login kembali ke halaman ini)
     path: '/asset/v/:assetId',
-    name: 'Scan Asset',
-    element: <SAsset />,
+    element: <RequireAuth allowedRoles={assetAllowedRoles} />,
+    children: [{ path: '', name: 'Scan Asset', element: <SAsset /> }],
   },
   {
     path: '/verification/:idDoc',

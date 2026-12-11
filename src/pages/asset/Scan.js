@@ -1,196 +1,101 @@
-import React, { useState, useEffect, useRef } from "react";
-import { useParams } from 'react-router-dom';
-import { Container, Card, CardBody, Row, Col, Badge } from 'reactstrap';
-import DataTable from 'react-data-table-component';
+import React, { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Container, Card, CardBody, Row, Col, Badge, Button } from 'reactstrap';
 import MaterialIcon from '@material/react-material-icon';
-import rupiah from '../../utils/rupiah';
+import useAxios from '../../hooks/useAxios';
+import useAuth from '../../hooks/useAuth';
+import { WARNA_STATUS, LABEL_STATUS } from './statusAsset';
+import HalamanPro from '../../components/HalamanPro';
 import './Asset.scss';
 
-
+// Hasil pindai QR label aset (id = id unit). Halaman ini wajib login.
 const Scan = () => {
-    const baseURL = process.env.REACT_APP_BASEURL;
-    const { assetId } = useParams();
-    // const [sesImg, setSesImg] = useState(new Date());
-    const [data, setData] = useState([]);
-    const [imgLoaded, setImgLoaded] = useState(false);
-    const detailRef = useRef(null);
+  const { assetId } = useParams();
+  const api = useAxios();
+  const { auth } = useAuth();
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+  const [galat, setGalat] = useState('');
+  const [imgLoaded, setImgLoaded] = useState(false);
 
-    const options = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
-    const columns = [
-        {
-            name: 'Asset Number',
-            selector: (row) => row.asset_number,
-        },
-        {
-            name: 'Responsible',
-            selector: (row) => (
-                <>
-                    {row?.res_list?.map((r) => (
-                        <Badge color="primary" key={r?.employe_id} className="ms-2">
-                            {r?.first_name}
-                        </Badge>
+  useEffect(() => {
+    setData(null);
+    setGalat('');
+    setImgLoaded(false);
+    api
+      .get(`dapi/inven/scan/${assetId}`)
+      .then((res) => setData(res.data.data))
+      .catch((err) => setGalat(err?.response?.data?.message || err.message));
+  }, [assetId]);
+
+  const baris = data
+    ? [
+        ['Nomor Unit', data.asset_number],
+        ['Nomor Induk', data.parent_number],
+        ['Jenis', data.type_name],
+        ['Lokasi', data.location],
+        ['Tanggal Perolehan', data.acquisition],
+        ['Umur', data.old],
+        [
+          'Status',
+          <Badge key="status" color={WARNA_STATUS[data.status] || 'secondary'}>
+            {LABEL_STATUS[data.status] || data.status}
+          </Badge>,
+        ],
+        [
+          'Terakhir Diperbarui',
+          data.updated_at ? new Date(data.updated_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-',
+        ],
+      ]
+    : [];
+
+  return (
+    <Container className="py-3">
+      <HalamanPro judul="Verifikasi Aset" keterangan="Data aset hasil pindai label QR">
+      <Card>
+        <CardBody>
+          {galat && <div className="text-danger">{galat}</div>}
+          {!galat && !data && <div className="text-muted">Memuat . . .</div>}
+          {data && (
+            <Row className="content flex-column flex-lg-row">
+              <Col xs="12" className="py-4 image position-relative order-1" lg={{ size: 5, order: 1 }} style={{ minHeight: '1px' }}>
+                <div className="aset-gambar" style={{ aspectRatio: '1 / 1' }}>
+                  {!imgLoaded && <MaterialIcon icon="image" style={{ fontSize: 64, opacity: 0.35 }} />}
+                  <img
+                    src={data.file_image}
+                    alt={data.name || 'Foto aset'}
+                    style={{ display: imgLoaded ? 'block' : 'none', position: imgLoaded ? 'static' : 'absolute' }}
+                    onLoad={() => setImgLoaded(true)}
+                    onError={() => setImgLoaded(false)}
+                  />
+                </div>
+              </Col>
+              <Col xs="12" className="py-4 text order-2" lg={{ size: 7, order: 2 }}>
+                <h2 className="mb-0 h4">{data.name}</h2>
+                <hr />
+                <table className="aset-kv">
+                  <tbody>
+                    {baris.map(([label, nilai]) => (
+                      <tr key={label}>
+                        <td>{label}</td>
+                        <td className="text-end">{nilai}</td>
+                      </tr>
                     ))}
-                </>
-            ),
-        },
-        {
-            name: 'Last Update',
-            selector: (row) =>
-                `${new Date(row.updated_at).toLocaleDateString('en-us', options)} ${new Date(
-                    row.updated_at,
-                ).toLocaleTimeString()} `,
-        },
-    ];
-
-    useEffect(() => {
-        fetch(`${baseURL}dapi/inven/${assetId}`)
-            .then((res) => res.json())
-            .then((d) => {
-                setData(d);
-                // setSesImg(new Date());
-                setImgLoaded(false);
-            });
-    }, [assetId]);
-
-    return (
-        <>
-            <Container>
-                <Card className="mt-4">
-                    <CardBody>
-                        <Row className="content flex-column flex-lg-row">
-                            <Col
-                                xs="12"
-                                className="py-4 image position-relative order-1"
-                                lg={{ size: 5, order: 1 }}
-                                style={{ minHeight: '1px' }}
-                            >
-                                <div style={{
-                                    position: 'relative',
-                                    width: '100%',
-                                    aspectRatio: '1 / 1',
-                                    minWidth: '150px',
-                                    minHeight: '150px',
-                                    background: '#f0f0f0',
-                                    borderRadius: '8px',
-                                    overflow: 'hidden',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center'
-                                }}>
-                                    {!imgLoaded && (
-                                        <MaterialIcon icon="image" style={{ fontSize: 64, color: '#ccc' }} />
-                                    )}
-                                    <img
-                                        src={data.data?.file_image}
-                                        alt={data.data?.name || 'Asset Image'}
-                                        style={{
-                                            position: 'absolute',
-                                            top: 0,
-                                            left: 0,
-                                            width: '100%',
-                                            height: '100%',
-                                            objectFit: 'cover',
-                                            borderRadius: '8px',
-                                            display: imgLoaded ? 'block' : 'none',
-                                        }}
-                                        onLoad={() => setImgLoaded(true)}
-                                        onError={() => setImgLoaded(false)}
-                                    />
-                                </div>
-                            </Col>
-                            <Col
-                                xs="12"
-                                className="py-4 text order-2"
-                                lg={{ size: 7, order: 2 }}
-                                ref={detailRef}
-                            >
-                                <div className="d-flex justify-content-between">
-                                    <h2 className="text-bold mb-0">{data.data?.name}</h2>
-                                </div>
-                                <hr />
-                                <table className="w-100">
-                                    <tbody>
-                                        <tr>
-                                            <td>Parent Asset Number</td>
-                                            <td className="text-end">{data.data?.asset_number}</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Type</td>
-                                            <td className="text-end">{data.data?.type_name}</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Acquisition Price</td>
-                                            <td className="text-end">{rupiah(data.data?.price)}</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Current Asset Value</td>
-                                            <td className="text-end">{rupiah(data.data?.current)}</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Vendor</td>
-                                            <td className="text-end">{data.data?.vendor}</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Acquisition Time</td>
-                                            <td className="text-end">{data.data?.acquisition}</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Age </td>
-                                            <td className="text-end">{data.data?.old}</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Amount </td>
-                                            <td className="text-end">{data.data?.amount} items</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Location </td>
-                                            <td className="text-end">{data.data?.location}</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Last Update</td>
-                                            <td className="text-end">
-                                                {`${new Date(data.data?.updated_at).toLocaleDateString(
-                                                    'en-us',
-                                                    options,
-                                                )} ${new Date(data.data?.updated_at).toLocaleTimeString()}`}
-                                            </td>
-                                        </tr>
-                                        <tr>
-                                            <td>Responsible </td>
-                                            <td className="text-end">
-                                                {data.data?.responsible_list?.map((r) => (
-                                                    <Badge color="primary" key={r?.employe_id} className="ms-2">
-                                                        {r?.first_name}
-                                                    </Badge>
-                                                ))}
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </Col>
-                        </Row>
-                        <div>
-                            <DataTable
-                                className="mt-0"
-                                columns={columns}
-                                data={data.data?.child}
-                                pagination
-                                responsive
-                                // Tambahkan customStyles agar minWidth kolom cukup besar untuk scroll
-                                customStyles={{
-                                    table: {
-                                        style: {
-                                            minWidth: '600px'
-                                        }
-                                    }
-                                }}
-                            />
-                        </div>
-                    </CardBody>
-                </Card>
-            </Container>
-        </>
-    )
-}
+                  </tbody>
+                </table>
+                {auth?.user.roles.includes('PicAsset') && (
+                  <Button color="primary" outline className="mt-3" onClick={() => navigate('/asset')}>
+                    Buka Menu Aset
+                  </Button>
+                )}
+              </Col>
+            </Row>
+          )}
+        </CardBody>
+      </Card>
+      </HalamanPro>
+    </Container>
+  );
+};
 
 export default Scan;

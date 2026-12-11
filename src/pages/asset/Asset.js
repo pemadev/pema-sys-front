@@ -13,16 +13,23 @@ import NewAsset from './NewAsset';
 import AssetOnMe from './AssetOnMe';
 import ListAsset from './ListAsset';
 import Request from './Request';
+import ImportAsset from './ImportAsset';
+import StockOpname from './StockOpname';
+import DenahKantor from './DenahKantor';
+import ArsipAsset from './ArsipAsset';
+import DashboardAset from './DashboardAset';
 
 
 const Asset = () => {
   const { auth } = useAuth();
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
   const isPic = auth?.user.roles.includes('PicAsset');
-  const savedTab = localStorage.getItem('page');
-  // Tab ALL ASSET (1) hanya untuk PicAsset
+  // Tab 0 (Dashboard) selalu pertama dan menjadi tampilan awal. Tab dari halaman detail dikirim lewat state navigasi.
+  // Tab 1 (Semua Aset), 4 (Stock Opname), dan 6 (Arsip) hanya untuk PicAsset
+  const tabPic = ['1', '4', '6'];
+  const tabAwal = state?.tab;
   const [value, setValue] = useState(
-    savedTab && (savedTab !== '1' || isPic) ? savedTab : `${isPic ? '1' : '2'}`,
+    tabAwal && ['0', '1', '2', '3', '4', '5', '6'].includes(tabAwal) && (!tabPic.includes(tabAwal) || isPic) ? tabAwal : '0',
   );
   const [onMe, setOnMe] = useState();
 
@@ -43,7 +50,6 @@ const Asset = () => {
       setValue('3')
     } else if (hash === '#all') {
       setValue('1')
-      console.log(listAsset)
     }
   }, [hash]);
 
@@ -70,7 +76,6 @@ const Asset = () => {
 
   useEffect(() => {
     getData();
-    console.log(hash)
   }, [value]);
 
  
@@ -81,6 +86,7 @@ const Asset = () => {
         <Card className="mb-1" >
           <TabList onChange={handleChange} aria-label="lab API tabs example" vertical="sm" variant="scrollable"
             scrollButtons="auto">
+            <Tab label={<strong>Dashboard</strong>} value="0" />
             {auth?.user.roles.includes('PicAsset') ? (
               <Tab
                 label={
@@ -92,7 +98,7 @@ const Asset = () => {
                     }}
                     color="primary"
                   >
-                    <strong>ALL ASSET</strong> &nbsp;&nbsp;
+                    <strong>Semua Aset</strong>
                   </Badge>
                 }
                 value="1"
@@ -111,7 +117,7 @@ const Asset = () => {
                   }}
                   color="primary"
                 >
-                  <strong>MY RESPONSIBILITY</strong> &nbsp;&nbsp;
+                  <strong>Aset dalam Pengelolaan Saya</strong>
                 </Badge>
               }
               value="2"
@@ -127,22 +133,37 @@ const Asset = () => {
                   }}
                   color="warning"
                 >
-                  <strong>SERVICE APPLICATION</strong> &nbsp;&nbsp;
+                  <strong>Pengajuan Servis</strong>
                 </Badge>
               }
               value="3"
             />
+
+            {isPic ? <Tab label={<strong>Stock Opname</strong>} value="4" /> : ''}
+            <Tab label={<strong>Denah Kantor</strong>} value="5" />
+            {isPic ? <Tab label={<strong>Arsip</strong>} value="6" /> : ''}
           </TabList>
         </Card>
+
+        <TabPanel value="0" className="ps-0 pe-0">
+          <DashboardAset pindahTab={(t) => handleChange(null, t)} />
+        </TabPanel>
 
         {auth?.user.roles.includes('PicAsset') ? (
           <TabPanel value="1" className="ps-0 pe-0">
             <Card>
               <CardBody>
-                <>
-                  <NewAsset refetch={getData} />
-                  <ListAsset listAsset={listAsset} loading={loadingList && !listAsset} refetch={getData} className="mt-2"></ListAsset>
-                </>
+                <ListAsset
+                  listAsset={listAsset}
+                  loading={loadingList && !listAsset}
+                  refetch={getData}
+                  aksiUtama={
+                    <>
+                      <ImportAsset refetch={getData} />
+                      <NewAsset refetch={getData} />
+                    </>
+                  }
+                />
               </CardBody>
             </Card>
           </TabPanel>
@@ -160,10 +181,39 @@ const Asset = () => {
         <TabPanel value="3" className="ps-0 pe-0">
           <Card>
             <CardBody>
-              <Request reqser={reqser} refetch2={getData} />
+              <Request refetch2={getData} />
             </CardBody>
           </Card>
         </TabPanel>
+        {isPic ? (
+          <TabPanel value="4" className="ps-0 pe-0">
+            <Card>
+              <CardBody>
+                <StockOpname />
+              </CardBody>
+            </Card>
+          </TabPanel>
+        ) : (
+          ''
+        )}
+        <TabPanel value="5" className="ps-0 pe-0">
+          <Card>
+            <CardBody>
+              <DenahKantor />
+            </CardBody>
+          </Card>
+        </TabPanel>
+        {isPic ? (
+          <TabPanel value="6" className="ps-0 pe-0">
+            <Card>
+              <CardBody>
+                <ArsipAsset />
+              </CardBody>
+            </Card>
+          </TabPanel>
+        ) : (
+          ''
+        )}
       </TabContext>
 
       {/*  */}

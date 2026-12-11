@@ -4,9 +4,11 @@ import dayjs from 'dayjs';
 import makeAnimated from 'react-select/animated';
 import { Button, Modal, ModalHeader, ModalBody, FormGroup, Label, Input } from 'reactstrap';
 import PropTypes from 'prop-types';
+import MaterialIcon from '@material/react-material-icon';
 import { useQueries } from '@tanstack/react-query';
 import useAxios from '../../hooks/useAxios';
 import { alert } from '../../components/atoms/Toast';
+import PilihPosisiDenah from './PilihPosisiDenah';
 
 const animatedComponents = makeAnimated();
 
@@ -19,7 +21,11 @@ const NewAsset = ({ refetch }) => {
   const [inType, setInType] = useState('');
   const [inPrice, setInPrice] = useState('');
   const [inLocation, setInLocation] = useState('');
+  const [lokasiTipe, setLokasiTipe] = useState('kantor');
+  const [posisi, setPosisi] = useState(null);
   const [inAmount, setInAmount] = useState('');
+  // true = barang berjumlah banyak dengan nomor turunan (mis. kursi); false = satu barang
+  const [punyaChild, setPunyaChild] = useState(false);
   const [inImage, setInImage] = useState('');
   const [inVendor, setInVendor] = useState('');
   const [inAcquisition, setInAcquisition] = React.useState('');
@@ -69,8 +75,8 @@ const NewAsset = ({ refetch }) => {
 
   const saveData = async () => {
     if (saving) return;
-    if (inAmount !== '' && (+inAmount < 1 || !Number.isInteger(+inAmount))) {
-      alert('error', 'Amount minimal 1');
+    if (punyaChild && inAmount !== '' && (+inAmount < 1 || !Number.isInteger(+inAmount))) {
+      alert('error', 'Jumlah minimal 1');
       return;
     }
     if (
@@ -79,8 +85,8 @@ const NewAsset = ({ refetch }) => {
       inPrice !== '' &&
       inAcquisition !== '' &&
       inImage !== '' &&
-      inAmount !== '' &&
-      inLocation !== '' &&
+      (!punyaChild || inAmount !== '') &&
+      (lokasiTipe === 'orang' || inLocation !== '') &&
       assignedEmployees?.length !== 0
     ) {
       const assigne = [];
@@ -91,9 +97,12 @@ const NewAsset = ({ refetch }) => {
       valueSubmit.vendor = inVendor;
       valueSubmit.acquisition = dayjs(inAcquisition);
       valueSubmit.file = inImage;
-      valueSubmit.amount = inAmount;
-      valueSubmit.location = inLocation;
+      valueSubmit.punya_child = punyaChild;
+      valueSubmit.amount = punyaChild ? inAmount : 1;
+      valueSubmit.lokasi_tipe = lokasiTipe;
+      valueSubmit.location = lokasiTipe === 'orang' ? '' : inLocation;
       valueSubmit.responsible = assigne.toLocaleString();
+      valueSubmit.denah = lokasiTipe === 'kantor' && posisi ? posisi : null;
       setSaving(true);
       await api
         .post(`dapi/inven/add`, valueSubmit)
@@ -102,7 +111,7 @@ const NewAsset = ({ refetch }) => {
           if (res?.data?.success) {
             toggle();
             refetch();
-            alert('success', res?.data?.message || `Submitted Succesfully !`);
+            alert('success', res?.data?.message || 'Aset berhasil disimpan');
             setInName('');
             setInType('');
             setInPrice('');
@@ -110,7 +119,10 @@ const NewAsset = ({ refetch }) => {
             setInAcquisition('');
             setInImage('');
             setInAmount('');
+            setPunyaChild(false);
             setInLocation('');
+            setLokasiTipe('kantor');
+            setPosisi(null);
             setAssignedEmployees([]);
           } else {
             alert('error', res?.data?.message || 'Gagal menyimpan');
@@ -122,7 +134,7 @@ const NewAsset = ({ refetch }) => {
         })
         .finally(() => setSaving(false));
     } else {
-      alert('error', `Fields Can't Be Empty !!`);
+      alert('error', 'Lengkapi semua isian yang wajib.');
     }
   };
 
@@ -154,15 +166,15 @@ const NewAsset = ({ refetch }) => {
 
   return (
     <>
-      <Button color="dark" outline onClick={toggle}>
-        + New Inventory
+      <Button color="primary" onClick={toggle}>
+        <MaterialIcon icon="add" /> Tambah Aset
       </Button>
 
-      <Modal isOpen={modal} toggle={toggle}>
-        <ModalHeader toggle={toggle}>New Inventory Data</ModalHeader>
+      <Modal isOpen={modal} toggle={toggle} scrollable fullscreen="sm" size="lg">
+        <ModalHeader toggle={toggle}>Tambah Aset</ModalHeader>
         <ModalBody>
           <FormGroup>
-            <Label for="in_name">Inventory Name</Label>
+            <Label for="in_name">Nama Aset</Label>
             <Input
               id="in_name"
               name="in_name"
@@ -173,7 +185,7 @@ const NewAsset = ({ refetch }) => {
           </FormGroup>
 
           <FormGroup>
-            <Label for="typeselect">Inventory Type</Label>
+            <Label for="typeselect">Jenis Aset</Label>
             <Input
               id="typeselect"
               name="select"
@@ -181,7 +193,7 @@ const NewAsset = ({ refetch }) => {
               value={inType}
               onChange={(e) => setInType(e.target.value)}
             >
-              <option>Choose Type</option>
+              <option value="">Pilih jenis</option>
               {categories?.map((c) => (
                 <option key={c?.id} value={c?.code}>
                   {c?.name}
@@ -191,7 +203,7 @@ const NewAsset = ({ refetch }) => {
           </FormGroup>
 
           <FormGroup>
-            <Label for="in_harga_beli">Purchase Price</Label>
+            <Label for="in_harga_beli">Harga Beli (per unit)</Label>
             <Input
               id="in_harga_beli"
               name="in_harga_beli"
@@ -203,7 +215,7 @@ const NewAsset = ({ refetch }) => {
 
           <FormGroup>
             <Label for="in_vendor">
-              Vendor <small>(optional)</small>
+              Vendor <small>(opsional)</small>
             </Label>
             <Input
               id="in_vendor"
@@ -215,7 +227,7 @@ const NewAsset = ({ refetch }) => {
           </FormGroup>
 
           <FormGroup>
-            <Label for="time">Acquisition Time</Label>
+            <Label for="time">Tanggal Perolehan</Label>
             <Input
               id="time"
               name="date"
@@ -227,20 +239,37 @@ const NewAsset = ({ refetch }) => {
             />
           </FormGroup>
 
-          <FormGroup>
-            <Label for="in_amount">Amount</Label>
+          <FormGroup check className="mb-3">
             <Input
-              id="in_amount"
-              name="in_amount"
-              type="number"
-              min="1"
-              onChange={(e) => setInAmount(e.target.value)}
-              value={inAmount}
+              id="in_punya_child"
+              type="checkbox"
+              checked={punyaChild}
+              onChange={(e) => setPunyaChild(e.target.checked)}
             />
+            <Label for="in_punya_child" check>
+              Barang berjumlah banyak (punya nomor turunan, mis. kursi)
+            </Label>
+            <div className="text-muted small">
+              Kosongkan bila hanya satu barang. Tiap unit pada barang bernomor turunan mendapat nomor sendiri (-001, -002, ...).
+            </div>
           </FormGroup>
 
+          {punyaChild && (
+            <FormGroup>
+              <Label for="in_amount">Jumlah unit</Label>
+              <Input
+                id="in_amount"
+                name="in_amount"
+                type="number"
+                min="1"
+                onChange={(e) => setInAmount(e.target.value)}
+                value={inAmount}
+              />
+            </FormGroup>
+          )}
+
           <FormGroup>
-            <Label for="file">Inventory Image</Label>
+            <Label for="file">Foto Aset</Label>
             <Input
               id="file"
               name="file"
@@ -251,18 +280,47 @@ const NewAsset = ({ refetch }) => {
           </FormGroup>
 
           <FormGroup>
-            <Label for="in_location">Detail Location</Label>
-            <Input
-              id="in_location"
-              name="in_location"
-              type="textarea"
-              onChange={(e) => setInLocation(e.target.value)}
-              value={inLocation}
-            />
+            <Label className="d-block">Lokasi</Label>
+            <FormGroup check inline>
+              <Input id="na_kantor" type="radio" name="na_lokasi_tipe" checked={lokasiTipe === 'kantor'} onChange={() => setLokasiTipe('kantor')} />
+              <Label for="na_kantor" check>
+                Di kantor
+              </Label>
+            </FormGroup>
+            <FormGroup check inline>
+              <Input id="na_orang" type="radio" name="na_lokasi_tipe" checked={lokasiTipe === 'orang'} onChange={() => setLokasiTipe('orang')} />
+              <Label for="na_orang" check>
+                Melekat pada orang
+              </Label>
+            </FormGroup>
+            <div className="text-muted small">
+              {lokasiTipe === 'kantor'
+                ? 'Isi ruangan/letaknya. Unit bisa ditandai pada denah kantor.'
+                : 'Lokasi mengikuti penanggung jawab setiap unit, tidak ada posisi di denah.'}
+            </div>
           </FormGroup>
 
+          {lokasiTipe === 'kantor' && (
+            <FormGroup>
+              <PilihPosisiDenah value={posisi} onChange={setPosisi} />
+            </FormGroup>
+          )}
+
+          {lokasiTipe === 'kantor' && (
+            <FormGroup>
+              <Label for="in_location">Detail Lokasi</Label>
+              <Input
+                id="in_location"
+                name="in_location"
+                type="textarea"
+                onChange={(e) => setInLocation(e.target.value)}
+                value={inLocation}
+              />
+            </FormGroup>
+          )}
+
           <FormGroup>
-            <Label for="in_harga_beli">Responsible</Label>
+            <Label for="in_responsible">Penanggung Jawab</Label>
             <Select
               // closeMenuOnSelect={true}
               components={animatedComponents}
@@ -277,7 +335,7 @@ const NewAsset = ({ refetch }) => {
           <FormGroup>
             <div className="d-grid gap-2 mt-4">
               <Button type="submit" onClick={() => saveData()} disabled={saving}>
-                {saving ? 'Saving . . .' : 'Save Data'}
+                {saving ? 'Menyimpan . . .' : 'Simpan'}
               </Button>
             </div>
           </FormGroup>

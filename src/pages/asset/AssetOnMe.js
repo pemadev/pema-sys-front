@@ -9,11 +9,33 @@ import { alert } from '../../components/atoms/Toast';
 import { onAvatarError, fotoKaryawan } from '../../utils/defaultAvatar';
 
 
+// perkecil foto (sisi terpanjang 1280 px, JPEG) agar unggahan ringan
+const perkecilFoto = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const skala = Math.min(1, 1280 / Math.max(img.width, img.height));
+        const kanvas = document.createElement('canvas');
+        kanvas.width = Math.round(img.width * skala);
+        kanvas.height = Math.round(img.height * skala);
+        kanvas.getContext('2d').drawImage(img, 0, 0, kanvas.width, kanvas.height);
+        resolve(kanvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
 const AssetOnMe = ({ onMe, handleChange, refetch1, refetch2 }) => {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState([]);
   const [modal, setModal] = useState(false);
   const [complaint, setComplaint] = useState('');
+  const [foto, setFoto] = useState([]);
   const [assetId, setAssetId] = useState();
   const navigate = useNavigate();
 
@@ -22,16 +44,16 @@ const AssetOnMe = ({ onMe, handleChange, refetch1, refetch2 }) => {
     setModal(!modal);
     if (!modal) {
       setAssetId(id);
+      setFoto([]);
     }
   };
   const go = (r) => {
-    console.log(r);
     navigate(`${r.id}`);
   };
   const columns = [
     {
-      name: 'Action',
-      width: '250px',
+      name: 'Aksi',
+      minWidth: '240px',
       selector: (row) => (
         <>
           <Button
@@ -39,29 +61,31 @@ const AssetOnMe = ({ onMe, handleChange, refetch1, refetch2 }) => {
             outline
             size="sm"
             className='me-2'
-            style={{ width: '130px' }}
+            style={{ minWidth: '120px' }}
             onClick={() => toggle(row.id)}
             disabled={row.request_service}
           >
-            {row.request_service ? 'Requested' : 'Request Service'}
+            {row.request_service ? 'Sudah Diajukan' : 'Ajukan Servis'}
           </Button>
           <Button color="primary" outline onClick={() => go(row)} size="sm">
-            {' '}
             Detail
           </Button></>
 
       ),
     },
     {
-      name: 'Asset Number',
+      name: 'Nomor Unit',
       selector: (row) => row.asset_number,
+      minWidth: '200px',
     },
     {
-      name: 'Asset Name',
+      name: 'Nama Aset',
       selector: (row) => row.name,
+      minWidth: '180px',
+      wrap: true,
     },
     {
-      name: 'Responsible',
+      name: 'Penanggung Jawab',
       selector: (row) => (
         <div className="member">
           {row.res_list?.map((m, r) =>
@@ -92,9 +116,9 @@ const AssetOnMe = ({ onMe, handleChange, refetch1, refetch2 }) => {
   ];
 
   const submit = async () => {
-    const vadd = { complaint, asset_child: assetId };
+    const vadd = { complaint, asset_child: assetId, foto };
     if (complaint === '') {
-      alert('error', 'Complaint is required !');
+      alert('error', 'Keluhan wajib diisi.');
     } else {
       await api
         .post(`dapi/inv/rservice`, vadd)
@@ -102,7 +126,7 @@ const AssetOnMe = ({ onMe, handleChange, refetch1, refetch2 }) => {
           if (res?.data?.success) {
             toggle();
             handleChange('', '3');
-            alert('success', `Request Submitted succesfully !`);
+            alert('success', 'Pengajuan servis berhasil dikirim');
             refetch2();
             refetch1();
           }
@@ -134,15 +158,18 @@ const AssetOnMe = ({ onMe, handleChange, refetch1, refetch2 }) => {
       <DataTable
         columns={columns}
         data={filter}
+        responsive
         pagination
+        noDataComponent="Belum ada aset yang menjadi tanggung jawab Anda"
         subHeader
         subHeaderComponent={
-          <div className="d-flex justify-content-end w-100">
+          <div className="aset-toolbar">
+            <span className="aset-catatan">Aset yang menjadi tanggung jawab Anda</span>
             <Input
-              type="text"
+              type="search"
               value={search}
-              placeholder="search . . . . "
-              className="w-25"
+              placeholder="Cari nama atau nomor aset"
+              className="aset-cari"
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
@@ -150,10 +177,10 @@ const AssetOnMe = ({ onMe, handleChange, refetch1, refetch2 }) => {
       />
 
       <Modal isOpen={modal} toggle={toggle}>
-        <ModalHeader toggle={toggle}>Request Service Form</ModalHeader>
+        <ModalHeader toggle={toggle}>Pengajuan Servis</ModalHeader>
         <ModalBody>
           <FormGroup>
-            <Label for="in_location">Your Complaint</Label>
+            <Label for="in_location">Keluhan atau Kerusakan</Label>
             <Input
               id="in_location"
               name="in_location"
@@ -163,9 +190,47 @@ const AssetOnMe = ({ onMe, handleChange, refetch1, refetch2 }) => {
             />
           </FormGroup>
           <FormGroup>
+            <Label for="in_foto_servis">Foto bukti kerusakan (opsional, maksimal 3)</Label>
+            <Input
+              id="in_foto_servis"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              disabled={foto.length >= 3}
+              onChange={async (e) => {
+                const berkas = Array.from(e.target.files || []).slice(0, 3 - foto.length);
+                e.target.value = '';
+                try {
+                  const hasil = await Promise.all(berkas.map(perkecilFoto));
+                  setFoto((f) => [...f, ...hasil].slice(0, 3));
+                } catch (err) {
+                  alert('error', 'Foto tidak dapat dibaca, gunakan berkas JPG/PNG/WEBP');
+                }
+              }}
+            />
+            {foto.length > 0 && (
+              <div className="d-flex flex-wrap gap-2 mt-2">
+                {foto.map((f, i) => (
+                  <div key={f.slice(-48)} style={{ position: 'relative' }}>
+                    <img src={f} alt={`Foto bukti ${i + 1}`} style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 8, border: '1px solid #ddd' }} />
+                    <Button
+                      size="sm"
+                      color="danger"
+                      aria-label="Hapus foto"
+                      style={{ position: 'absolute', top: -8, right: -8, padding: '0 6px', lineHeight: '18px', borderRadius: '50%' }}
+                      onClick={() => setFoto((l) => l.filter((_, n) => n !== i))}
+                    >
+                      &times;
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </FormGroup>
+          <FormGroup>
             <div className="d-grid gap-2 mt-4">
               <Button type="submit" onClick={submit}>
-                Save Data
+                Kirim Pengajuan
               </Button>
             </div>
           </FormGroup>
