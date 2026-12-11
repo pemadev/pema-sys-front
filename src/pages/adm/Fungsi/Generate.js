@@ -3,6 +3,7 @@ import htmlToPdfmake from 'html-to-pdfmake';
 import { tidySuratHtml } from './wordHtml';
 import { adalahSuratV2 } from './suratv2/gaya';
 import htmlSuratKePdfmake from './suratv2/htmlKePdfmake';
+import { siapkanFontSurat } from './suratv2/ukurTeks';
 import image from '../../../assets/image';
 // import draft from '../../../assets/images/surat/160133.png';
 import Terbilang from './Terbilang';
@@ -60,7 +61,10 @@ const translateText = (input) => {
   return translations[lowercasedInput] || '';
 };
 
-const GenerateSurat = (dataSurat, htmlRef) => {
+const GenerateSurat = async (dataSurat, htmlRef) => {
+  // surat v2 mengukur lebar teks (titik tab) dengan font Archivo: pastikan sudah terdaftar di browser, juga saat dibuka dari halaman selain editor
+  if (adalahSuratV2(dataSurat?.isiSurat)) await siapkanFontSurat();
+
   return new Promise((resolve, reject) => {
     // isi surat yang dibuat editor baru (bertanda v2) dibuat oleh pengonversi sendiri; surat lama (tanpa penanda) memakai jalur lama di bawah, tidak berubah
     const isiV2 = adalahSuratV2(dataSurat?.isiSurat);
