@@ -1049,9 +1049,10 @@ TrafficPanel.propTypes = {
 };
 TrafficPanel.defaultProps = { traffic: null };
 
-const DEFAULT_SLIDES = ['hadir', 'tidak', 'kemarin', 'grafikHari', 'grafikBulan', 'rapat', 'struktur', 'lalulintas'].map((key) => ({ key, tampil: true }));
-const PHASE_COLOR = { hadir: C.hadir, tidak: C.none, kemarin: C.kemarin, rapat: C.rapat, struktur: ORG_COLORS[0], grafikHari: C.ket, grafikBulan: C.ket, lalulintas: C.approved };
-const PHASE_LABEL = { hadir: 'Hadir', tidak: 'Tidak Hadir', kemarin: 'Belum Clock Out', rapat: 'Rapat', struktur: 'Struktur', grafikHari: 'Grafik Harian', grafikBulan: 'Grafik Bulanan', lalulintas: 'Lalu Lintas' };
+const DEFAULT_SLIDES = ['hadir', 'tidak', 'kemarin', 'grafikHari', 'grafikBulan', 'rapat', 'struktur', 'lalulintas', 'netwatch', 'komoditas'].map((key) => ({ key, tampil: true }));
+const EMBED_URL = { netwatch: 'https://tv-netwatch.pema.co.id/', komoditas: 'https://tv-komoditas.pema.co.id/' };
+const PHASE_COLOR = { hadir: C.hadir, tidak: C.none, kemarin: C.kemarin, rapat: C.rapat, struktur: ORG_COLORS[0], grafikHari: C.ket, grafikBulan: C.ket, lalulintas: C.approved, netwatch: '#38bdf8', komoditas: '#f59e0b' };
+const PHASE_LABEL = { hadir: 'Hadir', tidak: 'Tidak Hadir', kemarin: 'Belum Clock Out', rapat: 'Rapat', struktur: 'Struktur', grafikHari: 'Grafik Harian', grafikBulan: 'Grafik Bulanan', lalulintas: 'Lalu Lintas', netwatch: 'Netwatch', komoditas: 'Komoditas' };
 
 const DashboardTv = () => {
   const api = useAxios();
@@ -1099,6 +1100,8 @@ const DashboardTv = () => {
       rapat: meetingsToday(meetingsRef.current, new Date()).length > 0,
       struktur: !!orgRef.current,
       lalulintas: true,
+      netwatch: true,
+      komoditas: true,
     };
     const list = [];
     (slidesRef.current || DEFAULT_SLIDES).forEach((x) => {
@@ -1233,7 +1236,7 @@ const DashboardTv = () => {
     };
     // lama tayang bagian yang muat satu layar: dari pengaturan PIC Dashboard (detik) bila ada, selain itu bawaan; daftar panjang mengikuti lama gulir
     const cfg = (slidesRef.current || []).find((x) => x.key === orgGroup(phase));
-    const dwell = cfg && cfg.durasi ? cfg.durasi * 1000 : (phase.startsWith('grafik') || phase === 'lalulintas' ? CHART_MS : DWELL_MS);
+    const dwell = cfg && cfg.durasi ? cfg.durasi * 1000 : (phase.startsWith('grafik') || ['lalulintas', 'netwatch', 'komoditas'].includes(phase) ? CHART_MS : DWELL_MS);
 
     // bilah kemajuan: skala horizontal lewat transisi CSS (tidak memicu tata letak ulang)
     const setFill = (scale, ms) => {
@@ -1370,6 +1373,14 @@ const DashboardTv = () => {
         </div>
       );
     }
+    if (phase === 'netwatch' || phase === 'komoditas') {
+      // situs luar ditampilkan utuh: situs itu harus mengizinkan di-embed (frame-ancestors) dan login satu kali di browser TV
+      return (
+        <div className="abs-fade" key={phase} style={{ height: '100%' }}>
+          <iframe title={PHASE_LABEL[phase]} src={EMBED_URL[phase]} style={{ width: '100%', height: '100%', border: 0, borderRadius: '1em', background: '#fff' }} allow="fullscreen" />
+        </div>
+      );
+    }
     if (phase === 'lalulintas') {
       return (
         <div className="abs-fade" key="lalulintas" style={{ height: '100%' }}>
@@ -1420,6 +1431,8 @@ const DashboardTv = () => {
     grafikHari: `Grafik Kehadiran Karyawan Harian${stats ? ` · ${stats.bulan}` : ''}`,
     grafikBulan: `Grafik Kehadiran Karyawan Bulanan${stats ? ` · ${stats.tahun}` : ''}`,
     lalulintas: 'Lalu Lintas Banda Aceh dan Sekitarnya',
+    netwatch: 'Netwatch · Pemantauan Jaringan',
+    komoditas: 'Komoditas',
   }[phase] || (pages[Number(phase.slice(7))] ? `${pages[Number(phase.slice(7))].divisi} (${pages[Number(phase.slice(7))].count})` : '');
   const phaseColor = PHASE_COLOR[orgGroup(phase)];
 
