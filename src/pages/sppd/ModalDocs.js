@@ -93,7 +93,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       .catch(() => setInfoCetak({ penerima: [], penyerah: null, penerima_bawaan: null, galat: true }));
   }, [cetakLengkap, modalDoc]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const print = (html, orientationPage, head, foot, lebar, l, t, r, b, ts) => {
+  const print = (html, orientationPage, head, foot, lebar, l, t, r, b, ts, opsi = {}) => {
     setLoading(false);
     let qrcode = ``;
     if (qrCodeRef.current) {
@@ -103,7 +103,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
         qrcode = canvas.toDataURL();
       }
     }
-    const pdfContent = htmlToPdfmake(html, {
+    const ubahHtml = (h) => htmlToPdfmake(h, {
       defaultStyles: {
         p: { margin: [0, 3, 0, -3] },
         columnGap: 0,
@@ -131,7 +131,49 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       },
       tableAutoSize: true,
     });
+    const pdfContent = ubahHtml(html);
     poles(pdfContent);
+    // opsi.catatan: catatan di sisi kiri, tanda tangan di sisi kanan pada baris yang sama (satu lembar)
+    let catatanKiri = null;
+    if (opsi.catatan) {
+      catatanKiri = ubahHtml(opsi.catatan);
+      poles(catatanKiri);
+    }
+
+    const ttdBlok = {
+      stack: [
+        {
+          text: `Banda Aceh, ${ambilTtd(ts)?.updated_at
+            ? dayjs(ambilTtd(ts)?.updated_at)
+              .locale('id')
+              .format('DD MMMM YYYY')
+            : ' . . . . . . . . '
+            }`,
+          style: 'normal',
+        },
+        {
+          text: 'PT PEMBANGUNAN ACEH',
+          style: 'boldText',
+        },
+        {
+          image: `${ambilTtd(ts)?.status === 'approve'
+            ? qrcode
+            : image.placeholder
+            }`,
+          width: 60, // Sesuaikan lebar logo sesuai kebutuhan
+        },
+        {
+          text: `${ambilTtd(ts)?.first_name}`,
+          style: 'boldText',
+        },
+        {
+          text: `${ambilTtd(ts)?.position_name}`,
+          style: 'normal',
+        },
+      ],
+      unbreakable: true, // This ensures the entire stack stays together on the same page
+      margin: [0, 1],
+    };
 
     // Create a document definition for pdfmake
     const docDefinition = {
@@ -140,40 +182,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       pageMargins: [l, t, r, b],
       content: [
         pdfContent,
-        {
-          stack: [
-            {
-              text: `Banda Aceh, ${ambilTtd(ts)?.updated_at
-                ? dayjs(ambilTtd(ts)?.updated_at)
-                  .locale('id')
-                  .format('DD MMMM YYYY')
-                : ' . . . . . . . . '
-                }`,
-              style: 'normal',
-            },
-            {
-              text: 'PT PEMBANGUNAN ACEH',
-              style: 'boldText',
-            },
-            {
-              image: `${ambilTtd(ts)?.status === 'approve'
-                ? qrcode
-                : image.placeholder
-                }`,
-              width: 60, // Sesuaikan lebar logo sesuai kebutuhan
-            },
-            {
-              text: `${ambilTtd(ts)?.first_name}`,
-              style: 'boldText',
-            },
-            {
-              text: `${ambilTtd(ts)?.position_name}`,
-              style: 'normal',
-            },
-          ],
-          unbreakable: true, // This ensures the entire stack stays together on the same page
-          margin: [0, 1],
-        },
+        opsi.catatan ? { columns: [{ width: '*', stack: [catatanKiri] }, { width: 230, alignment: 'left', ...ttdBlok }], columnGap: 10, unbreakable: true } : ttdBlok,
       ],
       styles: {
         boldText: {
@@ -192,7 +201,7 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       footer: kakiHalaman(foot, lebar),
       defaultStyle: {
         font: 'Archivo',
-        fontSize: 10,
+        fontSize: opsi.fontSize || 10,
         color: '#000',
         ol: {
           margin: [0, 0, 0, 0],
@@ -394,6 +403,17 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
     }, 2000);
   };
 
+  // berkas pengesahan (lembar SPPD bertanda tangan) yang diunggah admin saat realisasi; satu berkas sama untuk beberapa tujuan hanya ditampilkan sekali
+  const sppdBertandaTangan = (() => {
+    const hasil = [];
+    (detailSppd?.realisasi_biaya || []).forEach((r) => {
+      const path = r.rincian?.pengesahan?.[0]?.bukti;
+      if (path && !hasil.some((h) => h.path === path)) hasil.push({ path, tujuan: r.detail_tujuan });
+    });
+
+    return hasil;
+  })();
+
   const printSPPD = () => {
     kindRef.current = 'SPPD';
     setLoading(true);
@@ -490,6 +510,19 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
       sumber += `</ol>`;
     }
 
+    const catatanDokumen = `
+        <small><i>Untuk keperluan klaim biaya perjalanan dinas (SPPD), mohon agar melampirkan dokumen pendukung sebagai berikut: :
+      <ul>
+      <li>Invoice atau bukti pembayaran hotel</li>
+    <li>E-tiket perjalanan</li>
+    <li>Boarding pass</li>
+    <li>Kwitansi transportasi lokal (jika ada)</li>
+    <li>Kwitansi transportasi umum (jika ada)</li>
+    <li>Foto Kegiatan</li>
+    <li>Laporan Kegiatan</li>
+      </ul></i></small><br>
+    `;
+
     const html = `
       <p style="text-align:center;"><strong style="text-decoration:underline">SURAT PERINTAH PERJALANAN DINAS (SPPD)</strong><br>Nomor : ${detailSppd?.nomor_sppd.replaceAll(
       'ST',
@@ -578,21 +611,11 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
         </tbody>
        </table>
 
-        <small><i>Untuk keperluan klaim biaya perjalanan dinas (SPPD), mohon agar melampirkan dokumen pendukung sebagai berikut: :
-      <ul>
-      <li>Invoice atau bukti pembayaran hotel</li>
-    <li>E-tiket perjalanan</li>
-    <li>Boarding pass</li>
-    <li>Kwitansi transportasi lokal (jika ada)</li>
-    <li>Kwitansi transportasi umum (jika ada)</li>
-    <li>Foto Kegiatan</li>
-    <li>Laporan Kegiatan</li>
-      </ul></i></small><br>
     `;
 
     setTimeout(() => {
       console.log(typeSign);
-      print(html, 'landscape', image.headSurat2, image.footSurat2, '860', 60, 70, 60, 80, 'sign');
+      print(html, 'landscape', image.headSurat2, image.footSurat2, '860', 60, 60, 60, 70, 'sign', { catatan: catatanDokumen, fontSize: 9 });
     }, 2000);
   };
 
@@ -1286,19 +1309,38 @@ const ModalDocs = ({ modalDoc, toggleDoc, sppdDetail, namaUnduh, selesaiUnduh, j
               </div>
             </Card>
           </Col>
-          <Col sm={6} md={3} className="mt-3">
-            <Card
-              className="  mx-sm-1 p-3 col-card border border-success"
-              onClick={detailSppd ? printSPPD : null}
-            >
-              <Card className=" bg-success my-card border shadow text-light p-3">
-                <MaterialIcon icon="description" />
+          {/* setelah realisasi diupload: lembar SPPD yang sudah ditandatangani dan dicap pejabat yang dikunjungi (diunggah admin) yang ditampilkan, bukan hasil cetak otomatis */}
+          {sppdBertandaTangan.length > 0 ? (
+            sppdBertandaTangan.map((x) => (
+              <Col sm={6} md={3} className="mt-3" key={`sppd-ttd-${x.path}`}>
+                <a href={`${baseURL1}sppd/${x.path}`} target="_blank" rel="noreferrer">
+                  <Card className="  mx-sm-1 p-3 col-card border border-success">
+                    <Card className=" bg-success my-card border shadow text-light p-3">
+                      <MaterialIcon icon="description" />
+                    </Card>
+                    <div className="text-center mt-3">
+                      <h4 className="text-success">SPPD</h4>
+                      {sppdBertandaTangan.length > 1 ? <small>{x.tujuan}</small> : <small>Sudah ditandatangani</small>}
+                    </div>
+                  </Card>
+                </a>
+              </Col>
+            ))
+          ) : (
+            <Col sm={6} md={3} className="mt-3">
+              <Card
+                className="  mx-sm-1 p-3 col-card border border-success"
+                onClick={detailSppd ? printSPPD : null}
+              >
+                <Card className=" bg-success my-card border shadow text-light p-3">
+                  <MaterialIcon icon="description" />
+                </Card>
+                <div className="text-center mt-3">
+                  <h4 className="text-success">SPPD</h4>
+                </div>
               </Card>
-              <div className="text-center mt-3">
-                <h4 className="text-success">SPPD</h4>
-              </div>
-            </Card>
-          </Col>
+            </Col>
+          )}
           <Col sm={6} md={3} className="mt-3">
             <Card
               className="  mx-sm-1 p-3 col-card border border-dark"

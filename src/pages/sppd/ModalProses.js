@@ -4,6 +4,7 @@ import { Modal } from 'reactstrap';
 import MaterialIcon from '@material/react-material-icon';
 import { unitDokumen } from './ringkasUangMuka';
 import KursBiProses from './KursBiProses';
+import RekeningPenerima from './RekeningPenerima';
 import './ModalProses.css';
 
 const SUMBER_TIKET = [
@@ -681,10 +682,12 @@ const ModalProses = ({
             {jenis === 'uangmuka' ? (
               <>
                 <RingkasanBiaya ringkasan={ringkasan} memuat={memuatRingkasan} baseUrl={baseUrl} />
+                <RekeningPenerima idSppd={sppd?.id} />
                 <TerminBukti ringkasan={ringkasan} pilihan={buktiPilihan} onPilih={onPilihBukti} baseUrl={baseUrl} onUnduh={onUnduhHitungan} menyiapkan={menyiapkanUnduh} onAktual={onTerminAktual} />
               </>
             ) : (
               <>
+                <RekeningPenerima idSppd={sppd?.id} />
                 <div className="lp-bagian">
                   <p className="lp-label">Dokumen rincian biaya perjalanan dinas</p>
                   <p className="lp-pct" style={{ marginBottom: 8 }}>
@@ -725,6 +728,7 @@ ModalProses.propTypes = {
   isOpen: PropTypes.bool.isRequired,
   toggle: PropTypes.func.isRequired,
   sppd: PropTypes.shape({
+    id: PropTypes.number,
     nomor_sppd: PropTypes.string,
     mode_ekstend: PropTypes.bool,
     ekstend_judul: PropTypes.string,

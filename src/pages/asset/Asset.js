@@ -50,6 +50,10 @@ const Asset = () => {
       setValue('3')
     } else if (hash === '#all') {
       setValue('1')
+    } else if (hash === '#me') {
+      setValue('2')
+    } else if (hash === '#opname' && isPic) {
+      setValue('4')
     }
   }, [hash]);
 
