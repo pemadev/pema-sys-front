@@ -9,8 +9,16 @@
 //
 // Custom Domain: tv-netwatch.pema.co.id dan tv-komoditas.pema.co.id
 
+// Netwatch dibuat untuk layar biasa (kolom tengah maksimal ~1150px, teks kecil). Di TV: skala huruf mengikuti lebar layar
+// (semua ukuran Tailwind berbasis rem ikut membesar), kolom dilebarkan penuh, dan tabel tidak lagi memaksa lebar 720px.
+const NETWATCH_CSS = `
+html { font-size: 16px !important; font-size: clamp(15px, 1.12vw, 46px) !important; }
+.max-w-6xl, .max-w-5xl, .max-w-3xl, .max-w-2xl { max-width: 100% !important; }
+.min-w-\\[720px\\] { min-width: 0 !important; }
+`;
+
 const UPSTREAM = {
-  "tv-netwatch.pema.co.id": { origin: "https://netwatch.pema.co.id", autoLogin: true },
+  "tv-netwatch.pema.co.id": { origin: "https://netwatch.pema.co.id", autoLogin: true, css: NETWATCH_CSS },
   "tv-komoditas.pema.co.id": { origin: "https://komoditas.pema.co.id", autoLogin: false },
 };
 
@@ -33,7 +41,7 @@ const SCROLL_JS = `(function () {
       var max = el.scrollHeight - el.clientHeight;
       if (max > bestMax + 4 && max > 40) {
         var oy = getComputedStyle(el).overflowY;
-        if (oy === 'auto' || oy === 'scroll') { best = el; bestMax = max; }
+        if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') { best = el; bestMax = max; }
       }
     }
     return best;
@@ -198,8 +206,13 @@ function rewriteResponse(res, url, target, frameAllow) {
   if (res.status === 200 && type.includes("text/html")) {
     headers.delete("content-length");
     headers.delete("etag");
+    headers.delete("last-modified");
+    // jangan di-cache browser TV, supaya skrip gulir selalu ikut termuat
+    headers.set("cache-control", "no-store");
     const out = new Response(res.body, { status: res.status, statusText: res.statusText, headers });
-    return new HTMLRewriter()
+    const rw = new HTMLRewriter();
+    if (target.css) rw.on("head", { element(el) { el.append("<style>" + target.css + "</style>", { html: true }); } });
+    return rw
       .on("body", { element(el) { el.append('<script src="' + SCROLL_PATH + '"></script>', { html: true }); } })
       .transform(out);
   }
